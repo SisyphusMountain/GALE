@@ -261,7 +261,7 @@ def _fake_fit(parametrization_rows):
     def fake_fit(data, parametrization, start_rates, config):
         rows = torch.tensor(parametrization_rows[: data.n_families], dtype=torch.float64)
         log_likelihoods = {name: -1.0 for name in data.names}
-        return FitResult(data, parametrization, torch.log2(rows), log_likelihoods, None, None, 0.0)
+        return FitResult(data, parametrization, torch.log2(rows), log_likelihoods, None, None, 0.0, None)
 
     return fake_fit
 

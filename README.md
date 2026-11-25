@@ -84,7 +84,7 @@ AleRax's.
 | `-f/--families FILE` | required | families file (see "Families file" below) |
 | `-s/--species-tree FILE` | required | Newick file; AleRax's named-tree options (`Random`, `MiniNJ`, ...) are rejected |
 | `-p/--prefix DIR` | `alerax_output` | output folder; refused, before any work, if it already holds results of an earlier run (see below) |
-| `--model-parametrization` | `GLOBAL` | `GLOBAL` or `PER-FAMILY` |
+| `--model-parametrization` | `GLOBAL` | `GLOBAL`, `PER-FAMILY`, or a rate-class file (see "Rate classes") |
 | `--d`, `--l`, `--t` | 0.1 each, must be > 0 | starting rates, or the rates used with `--fix-rates` |
 | `--fix-rates` | off | evaluate likelihoods only |
 | `-g/--gene-tree-samples N` | 100 | samples per family; 0 = no sampling |
@@ -171,6 +171,37 @@ names without extension, and duplicate names are an error.
   `x*(2*leaves-3) >= clades`.
 - Dropped families appear in no output file; they are listed in the log.
 
+### Rate classes
+
+`--model-parametrization <file>` takes AleRax's custom parametrization: one
+duplication, loss and transfer rate per class of species branches, shared by
+every family. Each line `<node label> <letters>` (for example `Asgard DLT`
+or `DPANN D`) starts a new class of each rate it names at that node; the
+node's subtree belongs to it, except where a line for a descendant starts
+another class of the same rate, and every other branch belongs to the
+root's class. Labels are the species tree's AleRax labels (see "Species tree
+and node names"). The file is read as AleRax 1.5.0 reads it: empty lines
+are skipped, words after the second are ignored, a line naming the root is
+skipped. GALE refuses two things AleRax accepts: the letter `O`
+(origination classes), and a node starting a class of the same rate twice
+(AleRax silently keeps the first line). With `--fix-rates` every class takes
+`--d`, `--l` and `--t`.
+
+The fit runs in levels: the class rates are fitted on 100 families drawn at
+random, then on 500 (which include the 100), each level starting from the
+one before, then on every family; the first level starts from the global
+fit of its families. Until a last pass over every family, the rates are kept
+at or above 0.001; the last pass runs in the usual rate box, so the fit ends
+at the optimum of the full model. The floor is there because a class rate
+pushed to the bottom of the box changes the likelihood very little per unit
+of its logarithm, which is what the fit steps in, and fits without the floor
+stayed there for many steps or stopped. Each pass makes Newton steps on a
+Hessian built once by finite differences and then updated by BFGS, and
+stops when the best likelihood has gained less than 0.1 bit over 5 steps (0.02 bit in the
+last pass). A
+class rate that ends below 0.01 while the likelihood still rises with it is
+reported with a warning. Settings: `[cladewise]` (see "Configuration").
+
 ## Output files
 
 Written under the folder given by `-p/--prefix`. Unless stated, names,
@@ -196,6 +227,8 @@ post-order. These names are used in every file.
   one row per species node (2n-1 rows) in AleRax node order.
 - `PER-FAMILY`: `model_parameters/<family>_rates.txt`, line 1 `D L T`,
   line 2 the three rates.
+- Rate classes: `model_parameters/model_parameters.txt` as for `GLOBAL`,
+  each node with the rates of its classes.
 
 ### Other files
 
@@ -435,6 +468,15 @@ its default. The sections that take effect when fitting or evaluating are:
   count as sitting on that edge). `init_rate` is rejected with an error:
   fitting starts from `--d`/`--l`/`--t` (`start_rates` in Python), never
   from `init_rate`.
+- `[cladewise]`: the fit of a rate-class file (see "Rate classes"): the
+  level sizes and the seed of their draw, the floor rate, each pass's stops
+  (`max_iter`, `tol`, `stop_gain_bits`, `last_stop_gain_bits`, `stop_window`), its steps (`trust`,
+  `fd_eps`, `mu`, `min_curvature`), the fit's own iteration counts
+  (`pi_iters`, `neumann_terms`, and with `warm_adjoint` the
+  `warm_neumann_terms` of a gradient series started from the previous
+  solution; the reported likelihoods use `[solver]`), and the final check
+  of small rates (`check_max_rate`, `check_min_slope`). A pass that reaches
+  `max_iter` keeps its best rates and says so in the log.
 - `[solver]`: settings of the fixed-point and gradient solvers.
   `e_tangent_tol` is rejected with an error: no fit, evaluation or sampling
   step in GALE 0.1 reads it from the config file. `use_hvp_warm_start`

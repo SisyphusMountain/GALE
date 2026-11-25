@@ -108,6 +108,10 @@ def write_alerax(result: FitResult, samples: dict[str, list[ReconciledGeneTree]]
         d, l, t = (format_number(value) for value in rates[0])
         rows = "".join(f"{species.labels[node]} {d} {l} {t}\n" for node in alerax_node_order(species))
         _write(parameters / "model_parameters.txt", "node D L T\n" + rows)
+    elif result.parametrization == "cladewise":  # every node with the rates of its classes
+        rows = "".join(f"{species.labels[node]} {' '.join(format_number(v) for v in rates[node])}\n"
+                       for node in alerax_node_order(species))
+        _write(parameters / "model_parameters.txt", "node D L T\n" + rows)
     else:
         for name, row in zip(data.names, rates):
             _write(parameters / f"{name}_rates.txt", "D L T\n" + " ".join(format_number(v) for v in row) + "\n")

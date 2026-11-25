@@ -94,3 +94,39 @@ def clamp_log_rate_(
     lower_bound, upper_bound = log2_rate_bounds(min_rate, max_rate, bounds=bounds)
     theta.clamp_(min=lower_bound, max=upper_bound)
     return theta
+
+
+def free_rates(x: torch.Tensor, grad: torch.Tensor, *, bounds: RateBounds) -> torch.Tensor:
+    """1.0 for every log2 rate of ``x`` a Newton step may move, 0.0 for one held at an edge of the box
+    ``bounds``: within ``bounds.bound_active_eps`` of it, with the gradient ``grad`` pushing it further out."""
+    lo, hi = log2_rate_bounds(bounds=bounds)
+    eps = bounds.bound_active_eps
+    held = (x <= lo + eps) & (grad > 0)
+    if hi is not None:
+        held = held | ((x >= hi - eps) & (grad < 0))
+    return (~held).to(x.dtype)
+
+
+def floored_hessian(hessian: torch.Tensor, mu: float) -> torch.Tensor:
+    """A positive definite Hessian from one estimated column by column (forward differences of the
+    gradient; ``[..., n, n]``, a batch of matrices or one): its symmetric part, with every eigenvalue
+    raised to at least ``mu``."""
+    values, vectors = torch.linalg.eigh(0.5 * (hessian + hessian.transpose(-1, -2)))
+    values = torch.maximum(values, values.new_tensor(mu))
+    return vectors @ torch.diag_embed(values) @ vectors.transpose(-1, -2)
+
+
+def box_trust_step(x: torch.Tensor, grad: torch.Tensor, hessian: torch.Tensor, *, bounds: RateBounds,
+                   trust: float) -> torch.Tensor:
+    """One Newton step from the log2 rates ``x`` (``[..., n]``) with gradient ``grad`` and positive
+    definite ``hessian`` (``[..., n, n]``), in the box ``bounds``: the rates held at an edge
+    (``free_rates``) stay, the step of the others is shortened to length ``trust`` when longer, and the
+    new point is clamped into the box."""
+    free = free_rates(x, grad, bounds=bounds).to(hessian.dtype)
+    reduced = hessian * free.unsqueeze(-1) * free.unsqueeze(-2) + torch.diag_embed(1.0 - free)
+    delta = -torch.linalg.solve(reduced, (grad.to(hessian.dtype) * free).unsqueeze(-1)).squeeze(-1)
+    length = delta.norm(dim=-1, keepdim=True)
+    trust_t = length.new_tensor(trust)
+    new = x + (delta * (trust_t / torch.maximum(length, trust_t))).to(x.dtype)
+    clamp_log_rate_(new, bounds=bounds)
+    return new

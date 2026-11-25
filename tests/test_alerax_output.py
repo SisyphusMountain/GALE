@@ -17,7 +17,7 @@ def _result(monkeypatch, parametrization):
         trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
     )
     log2 = torch.log2(torch.tensor([[0.5, 0.25, 0.125]], dtype=torch.float64)).expand(3, 3).clone()
-    return FitResult(data, parametrization, log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0)
+    return FitResult(data, parametrization, log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0, None)
 
 
 def test_global_files(tmp_path, monkeypatch):
@@ -63,7 +63,7 @@ def test_reconciliation_files(tmp_path, monkeypatch):
     samples = {"fam1": [tree, tree], "fam2": [tree, tree], "fam3": [tree, tree]}
 
     log2 = torch.log2(torch.tensor([[0.5, 0.25, 0.125]], dtype=torch.float64)).expand(3, 3).clone()
-    result = FitResult(data, "global", log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0)
+    result = FitResult(data, "global", log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0, None)
 
     write_alerax(result, samples, tmp_path)
 
@@ -126,7 +126,7 @@ def test_unequal_sample_counts_are_rejected(tmp_path, monkeypatch):
     samples = {"fam1": [tree, tree], "fam2": [tree], "fam3": [tree, tree]}
 
     log2 = torch.log2(torch.tensor([[0.5, 0.25, 0.125]], dtype=torch.float64)).expand(3, 3).clone()
-    result = FitResult(data, "global", log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0)
+    result = FitResult(data, "global", log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0, None)
 
     with pytest.raises(ValueError, match="every family must have the same number of reconciliation samples"):
         write_alerax(result, samples, tmp_path)

@@ -3,6 +3,17 @@
 ## Unreleased
 
 ### Added
+- **Rate classes: `--model-parametrization <file>`, AleRax's custom parametrization.** One
+  duplication, loss and transfer rate per class of species branches, shared by every family; the
+  file is read as AleRax 1.5.0 reads it (README, "Rate classes"). The fit runs in levels (100
+  families, then 500, then every family), with the rates kept at or above 0.001 until a last pass
+  over every family in the usual box; each pass makes Newton steps on a Hessian built once by finite
+  differences and updated by BFGS, and stops when the best likelihood gains less than 0.1 bit over 5
+  steps (0.02 bit in the last pass). Settings in the new `[cladewise]` section.
+  `model_parameters.txt` lists each node's rates. Python: pass the classes
+  (`gpurec.read_rate_classes`) as the parametrization of `fit` and `evaluate`; `FitResult.classes`.
+  The global fit's Newton step and Hessian floor are now `gpurec.optimization.box_trust_step` and
+  `floored_hessian`, shared with the class fit (same arithmetic as before).
 - **A gene-family simulator: `gale simulate` and `gpurec.simulate_families`.** It draws families from
   GALE's undated duplication-transfer-loss model (in Rust, on the CPU, `crates/gpurec-backtrack/src/simulate.rs`)
   and writes them in a folder GALE reads back directly: gene trees, gene-to-species mappings, and each

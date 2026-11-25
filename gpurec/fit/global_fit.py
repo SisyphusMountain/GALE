@@ -28,7 +28,9 @@ import torch
 from gpurec.api.model import cuda_device
 from gpurec.api.solver_options import SolverOptions
 from gpurec.config import GpurecConfig
-from gpurec.optimization import clamp_log_rate_, log2_rate_bounds, project_rate_gradient_
+from gpurec.optimization import (
+    box_trust_step, clamp_log_rate_, floored_hessian, project_rate_gradient_,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,9 +60,6 @@ def fit_global(data, *, start_log2_rates, config: GpurecConfig,
             "fit_global needs a finite max_rate, but config.rates.max_rate is None; "
             "start from GpurecConfig.genewise_reference(), whose rate box is [1e-6, 2.0]"
         )
-    lo, hi = log2_rate_bounds(bounds=bounds)          # hi finite (2.0), so bound-active logic is well defined
-    hi_eps = hi - bounds.bound_active_eps
-    lo_eps = lo + bounds.bound_active_eps
     t0 = time.perf_counter()
 
     # genewise-mode model at the cheap fit tier: per-family loss+grad that we ACCUMULATE (sum over
@@ -101,8 +100,6 @@ def fit_global(data, *, start_log2_rates, config: GpurecConfig,
     prev_loss = float("inf")
     stall = 0
     last_pg = float("nan")
-    mu_t = sub.new_tensor(mu)
-    trust_t = sub.new_tensor(trust)
     for it in range(int(max_iter)):
         loss, g3 = lg(sub.reshape(3)); g = g3.reshape(1, 3)
         pg = project_rate_gradient_(sub, g.clone(), bounds=bounds).abs().amax()
@@ -122,18 +119,8 @@ def fit_global(data, *, start_log2_rates, config: GpurecConfig,
                 tp = sub.clone(); tp[:, j] += fd_eps
                 _, gp = lg(tp.reshape(3))
                 H[:, :, j] = (gp.reshape(1, 3) - g) / fd_eps     # forward difference, reuse base g
-            H = 0.5 * (H + H.transpose(1, 2))
-            e, V = torch.linalg.eigh(H)
-            e = torch.maximum(e, mu_t)                            # Levenberg floor -> PD
-            Hd = V @ torch.diag_embed(e) @ V.transpose(1, 2)
-        # freeze coords pinned at a bound with the gradient pushing further out (box-active set)
-        fixed = ((sub >= hi_eps) & (g < 0)) | ((sub <= lo_eps) & (g > 0))
-        free = (~fixed).float()
-        Hred = Hd * free.unsqueeze(1) * free.unsqueeze(2) + torch.diag_embed(1.0 - free)
-        delta = -torch.linalg.solve(Hred, (g * free).unsqueeze(-1)).squeeze(-1)
-        dn = delta.norm(dim=1, keepdim=True)
-        sub = sub + delta * (trust_t / torch.maximum(dn, trust_t))   # trust-region cap
-        clamp_log_rate_(sub, bounds=bounds)
+            Hd = floored_hessian(H, mu)
+        sub = box_trust_step(sub, g, Hd, bounds=bounds, trust=trust)
         n_steps += 1
 
     theta_hat = sub.reshape(3)

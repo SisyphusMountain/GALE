@@ -35,13 +35,20 @@ def _configure_logging(log_path, verbose: bool) -> list[logging.Handler]:
 
 
 def _log_rates(result) -> None:
-    """Record the rates in the log: one line for GLOBAL; for PER-FAMILY a range per rate, and one
-    line per family at the debug level (shown with --verbose-opt)."""
+    """Record the rates in the log: one line for GLOBAL; one line per class with rate classes; for
+    PER-FAMILY a range per rate, and one line per family at the debug level (shown with
+    --verbose-opt)."""
     from gpurec.io.text import format_number
 
     rates = result.rates
     if result.parametrization == "global":
         logger.info("rates: D %s L %s T %s", *(format_number(rates[kind]) for kind in "DLT"))
+        return
+    if result.parametrization == "cladewise":
+        classes = result.classes
+        for k, kind in enumerate("DLT"):
+            for label in classes.starts[k]:
+                logger.info("%s rate of the class of %s: %s", kind, label, format_number(rates[label][kind]))
         return
     ranges = ", ".join(
         f"{kind} from {format_number(min(r[kind] for r in rates.values()))} "
@@ -83,6 +90,7 @@ def main(argv: list[str]) -> int:
 
         from gpurec import cuda_device, evaluate, fit, load_families, load_fit_config, write_alerax
         from gpurec.io.alerax_output import ReconciliationWriter
+        from gpurec.fit.cladewise_fit import read_rate_classes
         from gpurec.reconciliation.sampling import iter_family_reconciliations
 
         logger.info("GALE %s", version("gpurec"))
@@ -104,10 +112,14 @@ def main(argv: list[str]) -> int:
             fraction_missing=args.fraction_missing_file,
             skip_family_filtering=args.skip_family_filtering,
         )
+        parametrization = args.parametrization
+        if args.rate_classes_file is not None:
+            parametrization = read_rate_classes(args.rate_classes_file, data.species)
+            logger.info("rate classes of %s: %d D, %d L, %d T", args.rate_classes_file, *parametrization.counts)
         if args.fix_rates:
-            result = evaluate(data, args.parametrization, args.start_rates, config)
+            result = evaluate(data, parametrization, args.start_rates, config)
         else:
-            result = fit(data, args.parametrization, args.start_rates, config)
+            result = fit(data, parametrization, args.start_rates, config)
         _log_rates(result)
         logger.info("total log-likelihood: %s", sum(result.log_likelihoods.values()))
         write_alerax(result, None, args.prefix)
