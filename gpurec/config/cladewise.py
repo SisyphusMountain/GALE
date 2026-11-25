@@ -1,5 +1,4 @@
-"""The settings of the cladewise fit (``[cladewise]`` of ``defaults.toml``; ``gpurec.fit.cladewise_fit``
-describes the fit they drive)."""
+"""Settings of the rate-class fit."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,22 +6,7 @@ from dataclasses import dataclass
 
 @dataclass
 class CladewiseOptions:
-    """Levels: ``level_sizes``, the family counts of the subsets fitted before every family (nested,
-    drawn at random with ``level_seed``; a size not below the number of families is skipped).
-    ``floor_rate``: the lowest rate during the levels and the first pass over every family.
-    Each pass: ``max_iter``, most Newton steps (a pass that reaches it is reported unconverged, with
-    a warning); ``tol``: stop when the largest free gradient entry (bits per unit of log2 rate) falls
-    below it; ``stop_gain_bits``, ``stop_window``: stop when the lowest NLL has fallen by less than
-    ``stop_gain_bits`` over the last ``stop_window`` steps (``last_stop_gain_bits`` in the last
-    pass over every family); ``trust``: longest step (log2 units);
-    ``fd_eps``: forward-difference step of the Hessian built at the first level; ``mu``: floor of its
-    eigenvalues; ``min_curvature``: a BFGS update is made only when the gradient's change along the
-    step, over the lengths of the step and of the change, exceeds it.
-    Evaluations of the fit: ``pi_iters`` passes over the clades, ``neumann_terms`` terms of the
-    gradient series started cold; with ``warm_adjoint`` the series starts from the previous
-    evaluation's solution and runs ``warm_neumann_terms`` terms.
-    Final check: a class rate below ``check_max_rate`` whose NLL still falls by more than
-    ``check_min_slope`` bits per unit of rate as it rises is reported with a warning."""
+    """``[cladewise]``; each setting is described in ``defaults.toml``."""
     level_sizes: list
     level_seed: int
     floor_rate: float

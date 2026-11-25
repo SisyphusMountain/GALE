@@ -1,58 +1,5 @@
-"""Cladewise fit: one duplication, loss and transfer rate per class of species branches.
-
-The classes (``RateClasses``, read from AleRax's ``--model-parametrization <file>``, below) tie the
-per-species rates of a specieswise model: every branch takes the log2 rates of its three classes,
-and all families share them. The class rates are one vector ``x``, the D classes, then the L
-classes, then the T classes. The NLL is the total over families; the gradient of a class rate is
-the sum of the specieswise gradient over the class's branches.
-
-The fit (``fit_cladewise``) runs in levels: the class rates are fitted first on random subsets of
-the families (``[cladewise] level_sizes``, nested, drawn with ``level_seed``), each level starting
-from the rates of the one before, then on every family. Most of the rates' movement happens on the
-small levels, where an evaluation is cheap; the full set only finishes. The first level starts
-from the global fit of its own families, every class at the global optimum.
-
-During the levels and a first pass over every family the rates are kept at or above
-``floor_rate``; a last pass over every family then runs in the box of ``config.rates`` from where
-the first ended, so the fit ends at the optimum of the full model. The floor is there because a
-class rate driven to the lower bound of the box sits where the NLL hardly changes with its log2
-rate (the log2 gradient is the gradient in rate units times the rate times ln 2), and fits without
-the floor stopped there or wandered for many steps before climbing out.
-
-Each pass makes box-constrained trust-region Newton steps on a Hessian of the class gradient built
-once, at the first pass, by forward differences (one evaluation per class rate), its eigenvalues
-floored at ``mu``, then updated by BFGS after every step (an update is skipped when the gradient's
-change along the step is not positive enough, ``min_curvature``) and carried from one level to the
-next, scaled by the ratio of family counts. The rates are kept in float64 between steps. A pass
-stops when the largest free log2 gradient entry falls below ``tol``, when the lowest NLL has
-fallen by less than ``stop_gain_bits`` over the last ``stop_window`` steps (``last_stop_gain_bits`` in the last pass,
-which sets how close to the optimum the fit ends; in single precision a
-total over thousands of families jitters by about 0.01 bit from one evaluation to the next, which a
-relative per-step test cannot see past), or after ``max_iter`` steps (with a warning).
-
-The fit's evaluations use their own counts (``[cladewise] pi_iters``, ``neumann_terms``; with
-``warm_adjoint`` the gradient series starts from the previous evaluation's solution and runs
-``warm_neumann_terms`` terms); the reported likelihoods are computed afterwards with ``[solver]``
-(``family_nll``). At the end, every class rate below ``check_max_rate`` whose NLL still falls by
-more than ``check_min_slope`` bits per unit of rate as it rises is reported with a warning.
-
-The rate-class file (``read_rate_classes``) has one line per group of species branches,
-``<node label> <types>``, for example ``Asgard DLT`` or ``DPANN D``. Each letter (D, L or T) starts a new class of that rate at the node;
-the node's whole subtree belongs to it, except the subtrees where a descendant line starts another
-class of the same rate. The three rates are independent. Every branch outside all the named
-subtrees belongs to the root's class. The labels are the species tree's AleRax labels
-(``gpurec.io.species_tree``).
-
-The file is read as AleRax 1.5.0 reads it (``src/ale/OptimizationClasses.cpp``,
-``fillFromOptimizationClassFile``): an empty line is skipped; otherwise the first word is the label
-and the second the letters, the rest of the line is ignored; a line naming the root is skipped
-before any other check; a label that is not in the species tree, or a line without letters, is an
-error. Two differences, both errors here where AleRax goes on: a letter other than D, L or T (AleRax
-also takes O, origination classes, which GALE does not fit), and a node that starts a class of the
-same rate twice (AleRax keeps the first line and drops the second without a word).
-
-Classes are numbered per rate: 0 is the root's, then one per letter in the order of the file.
-"""
+"""Rate classes (AleRax's ``--model-parametrization <file>``, format in the README): reading the
+file, and the fit of one D, L and T rate per class shared by every family."""
 from __future__ import annotations
 
 import logging
@@ -91,8 +38,7 @@ class RateClasses:
 
 
 def parse_rate_classes(text: str, species: SpeciesTree, source: str) -> RateClasses:
-    """The rate classes of the parametrization ``text`` on ``species`` (``source`` names the text in
-    error messages)."""
+    """``source`` names the text in error messages."""
     root_label = species.labels[species.root]
     node_of = {label: node for node, label in enumerate(species.labels)}
     starts: list[list[str]] = [[root_label] for _ in RATE_LETTERS]
@@ -136,10 +82,8 @@ def parse_rate_classes(text: str, species: SpeciesTree, source: str) -> RateClas
 
 
 def read_rate_classes(path: str | Path, species: SpeciesTree) -> RateClasses:
-    """The rate classes of the parametrization file ``path`` on ``species``."""
     path = Path(path)
     return parse_rate_classes(path.read_text(), species, source=str(path))
-
 
 
 def _class_index(classes: RateClasses, device) -> list[torch.Tensor]:
@@ -147,16 +91,14 @@ def _class_index(classes: RateClasses, device) -> list[torch.Tensor]:
 
 
 def species_log2_rates(classes: RateClasses, x: torch.Tensor) -> torch.Tensor:
-    """``[S,3]`` log2 rates of every species node from the class log2 rates ``x`` (D classes, then L,
-    then T)."""
+    """``[S,3]`` species log2 rates from the class log2 rates ``x`` (D classes, then L, then T)."""
     parts = torch.split(x, list(classes.counts))
     index = _class_index(classes, x.device)
     return torch.stack([parts[k].index_select(0, index[k]) for k in range(3)], dim=1)
 
 
 def _objective(model, classes: RateClasses):
-    """``x -> (NLL bits, gradient)`` over the class log2 rates ``x`` (float64, on the model's card) of
-    a specieswise ``model``; the gradient is returned in float64."""
+    """``x -> (NLL bits, float64 gradient)`` over the class log2 rates."""
     dtype = model.theta.dtype
     index = _class_index(classes, model.theta.device)
     counts = list(classes.counts)
@@ -181,7 +123,7 @@ def _set_neumann_terms(model, terms: int) -> None:
 
 
 def _pass_model(data, config: GpurecConfig):
-    """A specieswise model of ``data`` with the fit's own counts (``[cladewise]``)."""
+    """A specieswise model with the fit's own iteration counts."""
     opts = config.cladewise
     solver = replace(config.solver, pi_iters=opts.pi_iters, neumann_terms=opts.neumann_terms,
                      warm_adjoint=opts.warm_adjoint)
@@ -199,10 +141,8 @@ def _pass_model(data, config: GpurecConfig):
 
 def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, stop_gain_bits: float, opts, label: str,
               verbose: bool):
-    """One pass of Newton steps from the class log2 rates ``x`` (float64, the model's card) in the
-    rate box ``bounds``; ``hessian``: the BFGS matrix carried from the pass before (float64), or None
-    to build it by forward differences; ``stop_gain_bits``: the gain test's threshold of this pass. Returns the lowest-NLL rates, their gradient, the BFGS matrix
-    and a summary of the pass."""
+    """Newton steps in ``bounds``; ``hessian`` None builds it by forward differences. Returns the
+    lowest-NLL rates, their gradient, the BFGS matrix and a summary."""
     objective = _objective(model, classes)
     n = {"evaluations": 0, "updates": 0, "skips": 0}
 
@@ -212,7 +152,6 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
 
     x = x.clone()
     clamp_log_rate_(x, bounds=bounds)
-    # the first evaluation of a pass has no earlier solution to start the gradient series from
     _set_neumann_terms(model, opts.neumann_terms)
     loss, g = evaluate(x)
     if opts.warm_adjoint:
@@ -265,11 +204,8 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
 
 def fit_cladewise(data, classes: RateClasses, *, start_log2_rates: torch.Tensor, config: GpurecConfig,
                   verbose: bool) -> dict:
-    """Fit the class rates (module docstring) from ``start_log2_rates`` (``[3]``, D L T), where the
-    global fit of the first level starts. Returns ``{x (class log2 rates, float64, cpu), theta
-    (``[S,3]`` species log2 rates, cpu), stop (of the last pass: "gradient", "gain" or "max_iter"),
-    n_steps, n_evaluations (all passes), n_steps_global, passes (one summary per pass, with its
-    number of families), small_rates (the class rates the final check reported), wall_s}``."""
+    """Fit the class rates: a global fit on the first level, then each level (``[cladewise]``) with
+    rates floored at ``floor_rate``, then a last pass over every family in ``config.rates``."""
     t0 = time.perf_counter()
     opts = config.cladewise
     bounds = config.rates
@@ -279,7 +215,7 @@ def fit_cladewise(data, classes: RateClasses, *, start_log2_rates: torch.Tensor,
         raise ValueError(f"[cladewise] floor_rate ({opts.floor_rate:g}) must be above [rates] min_rate "
                          f"({bounds.min_rate:g})")
     floored = replace(bounds, min_rate=opts.floor_rate)
-    cuda_device()  # a clear error without a GPU, before any model is built
+    cuda_device()
     order = torch.randperm(data.n_families, generator=torch.Generator().manual_seed(opts.level_seed)).tolist()
     levels = [_FamilySubset(data, sorted(order[:size])) for size in opts.level_sizes if size < data.n_families]
     levels.append(data)
@@ -308,7 +244,7 @@ def fit_cladewise(data, classes: RateClasses, *, start_log2_rates: torch.Tensor,
         del model
         torch.cuda.empty_cache()
     rates = torch.exp2(x)
-    slope = g / (rates * math.log(2.0))      # bits per unit of rate; negative: the NLL falls as the rate rises
+    slope = g / (rates * math.log(2.0))  # bits per unit of rate
     small = []
     for j in torch.nonzero((rates < opts.check_max_rate) & (slope < -opts.check_min_slope)).flatten().tolist():
         k = 0 if j < counts[0] else (1 if j < counts[0] + counts[1] else 2)
@@ -328,8 +264,7 @@ def fit_cladewise(data, classes: RateClasses, *, start_log2_rates: torch.Tensor,
 
 
 def family_nll(data, classes: RateClasses, x: torch.Tensor, config: GpurecConfig):
-    """Per-family NLL (bits, cpu float64) at the class log2 rates ``x`` with the ``[solver]`` counts
-    (no warm start), and the specieswise model that computed it, its theta set to these rates."""
+    """Per-family NLL (bits) at ``x`` with ``[solver]``, and the model, its theta set to ``x``."""
     model = data.build_model(list(range(data.n_families)), "specieswise", replace(config.solver, warm_adjoint=False),
                              config, config.batching.clade_budget)
     theta = species_log2_rates(classes, x.double()).to(device=model.theta.device, dtype=model.theta.dtype)

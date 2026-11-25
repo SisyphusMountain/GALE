@@ -101,39 +101,32 @@ free_cache_every = 32
 clade_budget = 80000
 
 [cladewise]
-# The cladewise fit (--model-parametrization <file>; gpurec/fit/cladewise_fit.py). Measured on the
-# archaea of Huang et al. (7,059 families, 72 class rates, RTX 4090, single precision).
-# Levels: subsets of 100 and 500 families (nested, drawn with level_seed) before every family.
+# Subsets fitted before every family (nested, drawn with level_seed).
 level_sizes = [100, 500]
 level_seed = 20261118
-# The lowest rate during the levels and the first pass over every family; a last pass then runs in the
-# [rates] box. Without it, class rates driven to the 1e-6 bound stayed there (the log2 gradient is
-# nearly flat there) and fits stopped 10 to 73 bits short.
+# Lowest rate until the last pass over every family, which runs in [rates]: without it, class rates
+# driven to the lower bound stayed there and fits stopped 10 to 73 bits short.
 floor_rate = 1e-3
-# Each pass stops on the gradient (tol), when the lowest NLL gained less than stop_gain_bits over the
-# last stop_window steps (last_stop_gain_bits in the last pass over every family, which sets how close
-# to the optimum the fit ends; in single precision the total over 7,059 families jitters by 0.005 to
-# 0.01 bit), or after max_iter steps (with a warning). With 0.1 in the last pass the archaea fit ended
-# 0.1 to 0.2 bits above the best optimum found.
+# A pass stops on the gradient (tol), when the best NLL gained less than stop_gain_bits over
+# stop_window steps (last_stop_gain_bits in the last pass), or after max_iter steps (with a warning).
 max_iter = 150
 tol = 1e-3
 stop_gain_bits = 0.1
 last_stop_gain_bits = 0.02
 stop_window = 5
-# The global fit's step: trust radius (log2 units), the Hessian built once by forward differences
-# (fd_eps), its eigenvalues floored at mu, then BFGS updates (skipped below min_curvature).
+# Step: trust radius (log2 units); Hessian by forward differences (fd_eps), eigenvalues floored at mu,
+# then BFGS (update skipped below min_curvature).
 trust = 2.0
 fd_eps = 1e-2
 mu = 1e-2
 min_curvature = 1e-8
-# The fit's evaluations: 32 passes and 32 cold gradient terms agreed with 256/256 to single-precision
-# rounding at every point tested; the gradient series started from the previous evaluation's solution
-# needs 16. The reported likelihoods use [solver].
+# The fit's iteration counts (32/32 agreed with 256/256 to float32 rounding); the reported
+# likelihoods use [solver].
 pi_iters = 32
 neumann_terms = 32
 warm_adjoint = true
 warm_neumann_terms = 16
-# At the end: a class rate below check_max_rate whose NLL still falls by more than check_min_slope bits
-# per unit of rate as it rises is reported with a warning.
+# Warn about a class rate below check_max_rate whose NLL still falls by more than check_min_slope bits
+# per unit of rate.
 check_max_rate = 0.01
 check_min_slope = 0.01
