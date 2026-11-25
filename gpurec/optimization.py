@@ -106,6 +106,13 @@ def free_rates(x: torch.Tensor, grad: torch.Tensor, *, bounds: RateBounds) -> to
     return (~held).to(x.dtype)
 
 
+def difference_hessian(gradient_of, x: torch.Tensor, grad: torch.Tensor, eps: float) -> torch.Tensor:
+    """``[n, n]`` forward differences of ``gradient_of`` at ``x`` (``[n]``, gradient ``grad``), column ``j``
+    along rate ``j``."""
+    eye = torch.eye(x.numel(), dtype=x.dtype, device=x.device)
+    return torch.stack([(gradient_of(x + eps * eye[j]) - grad) / eps for j in range(x.numel())], dim=1)
+
+
 def floored_hessian(hessian: torch.Tensor, mu: float) -> torch.Tensor:
     """The symmetric part of ``hessian`` (``[..., n, n]``), eigenvalues raised to at least ``mu``."""
     values, vectors = torch.linalg.eigh(0.5 * (hessian + hessian.transpose(-1, -2)))

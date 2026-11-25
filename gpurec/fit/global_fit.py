@@ -29,7 +29,7 @@ from gpurec.api.model import cuda_device
 from gpurec.api.solver_options import SolverOptions
 from gpurec.config import GpurecConfig
 from gpurec.optimization import (
-    box_trust_step, clamp_log_rate_, floored_hessian, project_rate_gradient_,
+    box_trust_step, clamp_log_rate_, difference_hessian, floored_hessian, project_rate_gradient_,
 )
 
 logger = logging.getLogger(__name__)
@@ -114,12 +114,8 @@ def fit_global(data, *, start_log2_rates, config: GpurecConfig,
         if float(pg) < tol or stall >= patience:
             break
         if it % hess_every == 0 or Hd is None:
-            H = torch.zeros(1, 3, 3, device=device, dtype=dtype)
-            for j in range(3):
-                tp = sub.clone(); tp[:, j] += fd_eps
-                _, gp = lg(tp.reshape(3))
-                H[:, :, j] = (gp.reshape(1, 3) - g) / fd_eps     # forward difference, reuse base g
-            Hd = floored_hessian(H, mu)
+            H = difference_hessian(lambda point: lg(point)[1], sub.reshape(3), g3, fd_eps)
+            Hd = floored_hessian(H.unsqueeze(0), mu)
         sub = box_trust_step(sub, g, Hd, bounds=bounds, trust=trust)
         n_steps += 1
 

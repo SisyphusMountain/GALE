@@ -16,7 +16,7 @@ from gpurec.config import GpurecConfig
 from gpurec.fit.genewise_fit import _FamilySubset
 from gpurec.fit.global_fit import fit_global
 from gpurec.io.species_tree import SpeciesTree
-from gpurec.optimization import box_trust_step, clamp_log_rate_, floored_hessian, free_rates
+from gpurec.optimization import box_trust_step, clamp_log_rate_, difference_hessian, floored_hessian, free_rates
 
 logger = logging.getLogger(__name__)
 
@@ -171,9 +171,8 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
         if it == opts.max_iter:
             break
         if hessian is None:
-            eye = torch.eye(x.numel(), dtype=torch.float64, device=x.device)
-            columns = torch.stack([evaluate(x + opts.fd_eps * eye[j])[1] - g for j in range(x.numel())], dim=1)
-            hessian = floored_hessian(columns / opts.fd_eps, opts.mu)
+            hessian = floored_hessian(difference_hessian(lambda point: evaluate(point)[1], x, g, opts.fd_eps),
+                                      opts.mu)
         x_new = box_trust_step(x, g, hessian, bounds=bounds, trust=opts.trust)
         loss_new, g_new = evaluate(x_new)
         s, y = x_new - x, g_new - g
