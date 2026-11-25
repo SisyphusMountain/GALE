@@ -101,32 +101,27 @@ free_cache_every = 32
 clade_budget = 80000
 
 [cladewise]
-# Subsets fitted before every family (nested, drawn with level_seed).
+# Nested random subsets fitted before every family.
 level_sizes = [100, 500]
 level_seed = 20261118
-# Lowest rate until the last pass over every family, which runs in [rates]: without it, class rates
-# driven to the lower bound stayed there and fits stopped 10 to 73 bits short.
+# Lowest rate until the last pass, which runs in [rates] (without it, fits stopped 10 to 73 bits short).
 floor_rate = 1e-3
-# A pass stops on the gradient (tol), when the best NLL gained less than stop_gain_bits over
-# stop_window steps (last_stop_gain_bits in the last pass), or after max_iter steps (with a warning).
+# A pass's stops; last_stop_gain_bits is for the last pass.
 max_iter = 150
 tol = 1e-3
 stop_gain_bits = 0.1
 last_stop_gain_bits = 0.02
 stop_window = 5
-# Step: trust radius (log2 units); Hessian by forward differences (fd_eps), eigenvalues floored at mu,
-# then BFGS (update skipped below min_curvature).
+# Steps: as the global fit.
 trust = 2.0
 fd_eps = 1e-2
 mu = 1e-2
 min_curvature = 1e-8
-# The fit's iteration counts (32/32 agreed with 256/256 to float32 rounding); the reported
-# likelihoods use [solver].
+# The fit's iteration counts (32/32 agreed with 256/256 to float32 rounding).
 pi_iters = 32
 neumann_terms = 32
 warm_adjoint = true
 warm_neumann_terms = 16
-# Warn about a class rate below check_max_rate whose NLL still falls by more than check_min_slope bits
-# per unit of rate.
+# Warn about a rate below check_max_rate whose NLL still falls by more than check_min_slope bits per unit.
 check_max_rate = 0.01
 check_min_slope = 0.01

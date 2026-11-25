@@ -203,8 +203,8 @@ def evaluate_static_loss_vector_grad(
     update_warm_start: bool,
     need_origination_grad: bool = False,
 ):
-    if not static.genewise:
-        raise ValueError("per-family loss vectors require genewise mode")
+    if need_grad and not static.genewise:
+        raise ValueError("per-family gradients require genewise mode")
     accumulator_dtype = _static_accumulator_dtype(static, theta.dtype)
     with torch.no_grad():
         (
@@ -356,42 +356,6 @@ def stream_batches(
         None if grad_receiver_total is None else grad_receiver_total.detach(),
         None if grad_origination_total is None else grad_origination_total.detach(),
     )
-
-
-def stream_shared_loss_vector(
-    batch_statics: list[_BatchStatic],
-    theta: torch.Tensor,
-    receiver_weights: torch.Tensor,
-    origination_weights: torch.Tensor,
-    *,
-    n_families: int,
-) -> torch.Tensor:
-    """Per-family NLL (bits, ``[n_families]``) of a model whose rates are shared by every family
-    (global ``[3]`` or specieswise ``[S,3]`` theta): the forward pass of ``stream_batches`` without
-    the sum over families."""
-    loss_dtype = _stream_accumulator_dtype(batch_statics, theta.dtype)
-    loss_total = torch.full((n_families,), float("nan"), dtype=loss_dtype, device=theta.device)
-    with torch.no_grad():
-        for static in batch_statics:
-            if static.genewise:
-                raise ValueError("stream_shared_loss_vector takes a model with rates shared by every family")
-            theta_batch = theta_for_static(static, theta, genewise=False)
-            accumulator_dtype = _static_accumulator_dtype(static, theta_batch.dtype)
-            E, _E_s1, _E_s2, _Ebar, root_rows, *_rest = solve_resident_e_pi(
-                static, theta_batch, receiver_weights, warm_start_E=static.warm_E
-            )
-            o_lp, o_p = _origination_log_probs(
-                origination_weights_for_static(static, origination_weights),
-                like=theta_batch,
-                accumulator_dtype=accumulator_dtype,
-            )
-            loss_vec = nll_vector_from_root_rows(
-                root_rows, E, origination_log_probs=o_lp, origination_probs=o_p, accumulator_dtype=accumulator_dtype,
-            )
-            loss_total.index_copy_(0, static.family_index_tensor, loss_vec.to(device=theta.device, dtype=loss_dtype))
-    if bool(torch.isnan(loss_total).any()):
-        raise RuntimeError("stream_shared_loss_vector: some families are in no batch of the model")
-    return loss_total
 
 
 def stream_genewise_loss_vector_grad(

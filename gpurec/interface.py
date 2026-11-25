@@ -1,8 +1,4 @@
-"""The Python interface: fit DTL rates, evaluate likelihoods at fixed rates.
-
-``parametrization`` is "global" (one set of rates), "per-family" (one per family), or the rate
-classes of AleRax's custom parametrization (a ``RateClasses``, ``gpurec.fit.cladewise_fit``): one
-set of rates per class of species branches, shared by every family (``gpurec.fit.cladewise_fit``)."""
+"""The Python interface: fit DTL rates, evaluate likelihoods at fixed rates."""
 from __future__ import annotations
 
 import math
@@ -35,19 +31,13 @@ class FitResult:
 
     @property
     def rates(self) -> dict:
-        """Global: ``{D, L, T}``; per-family: ``{family: {D, L, T}}``; cladewise: ``{species node
-        label: {D, L, T}}``, every node with the rates of its classes."""
         values = torch.exp2(self.log2_rates.double())
         if self.parametrization == "global":
             return {"D": float(values[0, 0]), "L": float(values[0, 1]), "T": float(values[0, 2])}
-        if self.parametrization == "cladewise":
-            return {
-                label: {"D": float(row[0]), "L": float(row[1]), "T": float(row[2])}
-                for label, row in zip(self.data.species.labels, values)
-            }
+        names = self.data.species.labels if self.parametrization == "cladewise" else self.data.names
         return {
             name: {"D": float(row[0]), "L": float(row[1]), "T": float(row[2])}
-            for name, row in zip(self.data.names, values)
+            for name, row in zip(names, values)
         }
 
 
@@ -93,7 +83,6 @@ def _result(data, parametrization, log2_rates, config, history, wall_seconds) ->
 
 
 def evaluate(data: FamilyData, parametrization, rates, config: GpurecConfig) -> FitResult:
-    """Per-family log-likelihoods at fixed ``rates`` (D, L, T); with rate classes every class takes them."""
     _check_parametrization(parametrization)
     start = time.perf_counter()
     if isinstance(parametrization, RateClasses):
@@ -107,7 +96,6 @@ def evaluate(data: FamilyData, parametrization, rates, config: GpurecConfig) -> 
 
 
 def fit(data: FamilyData, parametrization, start_rates, config: GpurecConfig) -> FitResult:
-    """Fit the rates of ``parametrization`` from ``start_rates`` (D, L, T)."""
     _check_parametrization(parametrization)
     start = _log2_rates(start_rates)
     t0 = time.perf_counter()

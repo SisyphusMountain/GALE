@@ -140,7 +140,6 @@ def parse_arguments(argv: list[str]) -> RunArguments:
         given = getattr(args, _dest(option))
         if given != value:
             problems.append(f"{option} {given} is not supported (only {value})")
-    # As AleRax: a value that is not a parametrization name is the path of a rate-class file.
     rate_classes_file = None
     if args.model_parametrization not in PARAMETRIZATIONS:
         rate_classes_file = Path(args.model_parametrization)

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from gpurec.api._execution import stream_batches, stream_shared_loss_vector
+from gpurec.api._execution import evaluate_static_loss_vector_grad, stream_batches, theta_for_static
 from gpurec.api.model import cuda_device
 from gpurec.config import GpurecConfig
 from gpurec.fit.genewise_fit import _FamilySubset
@@ -25,9 +25,8 @@ RATE_LETTERS = "DLT"
 
 @dataclass(frozen=True)
 class RateClasses:
-    """``class_of[k][node]``: the class of rate ``k`` (0 D, 1 L, 2 T) of every species node (gpurec
-    node indices); ``starts[k][c]``: the label of the node that starts class ``c`` of rate ``k``
-    (``starts[k][0]`` is the root's label); ``source``: where the classes were read from."""
+    """``class_of[k][node]``: class of rate ``k`` (D, L, T) of each species node; ``starts[k][c]``:
+    label of the node starting class ``c`` (0 is the root's)."""
     class_of: tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]
     starts: tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]
     source: str
@@ -144,10 +143,11 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
     """Newton steps in ``bounds``; ``hessian`` None builds it by forward differences. Returns the
     lowest-NLL rates, their gradient, the BFGS matrix and a summary."""
     objective = _objective(model, classes)
-    n = {"evaluations": 0, "updates": 0, "skips": 0}
+    n_evaluations = 0
 
     def evaluate(point):
-        n["evaluations"] += 1
+        nonlocal n_evaluations
+        n_evaluations += 1
         return objective(point)
 
     x = x.clone()
@@ -162,8 +162,6 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
     for it in range(opts.max_iter + 1):
         pg = float((g * free_rates(x, g, bounds=bounds)).abs().max())
         lowest.append(best[0])
-        if verbose:
-            logger.debug("[fit_cladewise] %s: step %d, NLL %.6f bits, largest free gradient %.3e", label, it, loss, pg)
         if pg < opts.tol:
             stop = "gradient"
             break
@@ -183,9 +181,6 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
         if sy > opts.min_curvature * float(s.norm()) * float(y.norm()):
             hs = hessian @ s
             hessian = hessian - torch.outer(hs, hs) / float(s @ hs) + torch.outer(y, y) / sy
-            n["updates"] += 1
-        else:
-            n["skips"] += 1
         x, loss, g = x_new, loss_new, g_new
         n_steps += 1
         if loss < best[0]:
@@ -195,10 +190,9 @@ def _fit_pass(model, classes: RateClasses, x: torch.Tensor, hessian, bounds, sto
                        "gradient %.3e); the rates of the lowest NLL evaluated are kept", label, opts.max_iter, pg)
     elif verbose:
         logger.info("[fit_cladewise] %s: stopped on the %s test after %d steps, %d evaluations, lowest NLL %.6f bits",
-                    label, stop, n_steps, n["evaluations"], best[0])
+                    label, stop, n_steps, n_evaluations, best[0])
     summary = {"label": label, "min_rate": bounds.min_rate, "stop": stop, "n_steps": n_steps,
-               "n_evaluations": n["evaluations"], "n_hessian_updates": n["updates"], "n_hessian_skips": n["skips"],
-               "last_pg": pg, "best_nll_bits": best[0]}
+               "n_evaluations": n_evaluations, "best_nll_bits": best[0]}
     return best[1], best[2], hessian, summary
 
 
@@ -270,6 +264,12 @@ def family_nll(data, classes: RateClasses, x: torch.Tensor, config: GpurecConfig
     theta = species_log2_rates(classes, x.double()).to(device=model.theta.device, dtype=model.theta.dtype)
     with torch.no_grad():
         model.theta.copy_(theta)
-    nll = stream_shared_loss_vector(model.batch_statics, theta, model.receiver_weights.detach(),
-                                    model.origination_weights.detach(), n_families=data.n_families)
-    return nll.double().cpu(), model
+    nll = torch.full((data.n_families,), float("nan"), dtype=torch.float64)
+    for static in model.batch_statics:
+        loss, *_ = evaluate_static_loss_vector_grad(
+            static, theta_for_static(static, theta, genewise=False), model.receiver_weights.detach(),
+            model.origination_weights.detach(), need_grad=False, update_warm_start=False)
+        nll[static.family_index_tensor.cpu()] = loss.double().cpu()
+    if bool(nll.isnan().any()):
+        raise RuntimeError("family_nll: some families are in no batch of the model")
+    return nll, model

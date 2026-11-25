@@ -35,9 +35,8 @@ def _configure_logging(log_path, verbose: bool) -> list[logging.Handler]:
 
 
 def _log_rates(result) -> None:
-    """Record the rates in the log: one line for GLOBAL; one line per class with rate classes; for
-    PER-FAMILY a range per rate, and one line per family at the debug level (shown with
-    --verbose-opt)."""
+    """Record the rates in the log: one line for GLOBAL; for PER-FAMILY a range per rate, and one
+    line per family at the debug level (shown with --verbose-opt)."""
     from gpurec.io.text import format_number
 
     rates = result.rates

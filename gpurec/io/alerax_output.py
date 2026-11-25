@@ -104,12 +104,9 @@ def write_alerax(result: FitResult, samples: dict[str, list[ReconciledGeneTree]]
     rates = torch.exp2(result.log2_rates.double()).tolist()
     parameters = prefix / "model_parameters"
     parameters.mkdir(exist_ok=True)
-    if result.parametrization == "global":
-        d, l, t = (format_number(value) for value in rates[0])
-        rows = "".join(f"{species.labels[node]} {d} {l} {t}\n" for node in alerax_node_order(species))
-        _write(parameters / "model_parameters.txt", "node D L T\n" + rows)
-    elif result.parametrization == "cladewise":  # every node with the rates of its classes
-        rows = "".join(f"{species.labels[node]} {' '.join(format_number(v) for v in rates[node])}\n"
+    if result.parametrization in ("global", "cladewise"):
+        node_rates = rates if result.parametrization == "cladewise" else [rates[0]] * len(species.labels)
+        rows = "".join(f"{species.labels[node]} {' '.join(format_number(v) for v in node_rates[node])}\n"
                        for node in alerax_node_order(species))
         _write(parameters / "model_parameters.txt", "node D L T\n" + rows)
     else:

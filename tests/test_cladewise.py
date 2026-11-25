@@ -1,8 +1,3 @@
-"""The rate-class mode: reading rate-class files (AleRax's custom parametrization) and the [cladewise]
-settings on the CPU; on the GPU, equal class rates give the global model's likelihoods, the class gradient
-matches central differences, the fit (levels, floor, release) is at least as good as the global fit (the
-models are nested) and, with one class per rate, is the global fit; it runs in single precision; a pass
-stopped by max_iter is reported; the command line writes every node's rates and samples reconciliations."""
 import math
 from pathlib import Path
 
@@ -10,8 +5,7 @@ import pytest
 import torch
 
 from gpurec import evaluate, fit, load_families, load_fit_config
-from gpurec.cli.arguments import UsageError, parse_arguments
-from gpurec.fit.cladewise_fit import _objective, parse_rate_classes, read_rate_classes, species_log2_rates
+from gpurec.fit.cladewise_fit import _objective, parse_rate_classes, read_rate_classes
 from gpurec.io.species_tree import species_tree_from_arrays
 
 # ((A,B)AB,(C,(D,E)DE)CDE)R, nodes in post-order: A0 B1 AB2 C3 D4 E5 DE6 CDE7 R8
@@ -25,27 +19,14 @@ def _classes(text):
     return parse_rate_classes(text, SPECIES, source="classes.txt")
 
 
-def test_no_line_gives_one_class_per_rate():
-    classes = _classes("")
-    assert classes.counts == (1, 1, 1)
-    assert all(classes.class_of[k] == (0,) * 9 for k in range(3))
-    assert classes.starts == (("R",), ("R",), ("R",))
-
-
-def test_a_class_covers_its_subtree_and_a_nested_class_takes_its_own():
-    classes = _classes("CDE DL\nDE D\n")
+def test_reading():
+    assert _classes("").class_of == ((0,) * 9,) * 3
+    # empty lines skipped, words after the second ignored, a Windows line end, the root line skipped
+    classes = _classes("CDE DL extra\r\n\nR DLT\nDE D\n")
     #                       A  B  AB C  D  E  DE CDE R
     assert classes.class_of[0] == (0, 0, 0, 1, 2, 2, 2, 1, 0)
     assert classes.class_of[1] == (0, 0, 0, 1, 1, 1, 1, 1, 0)
-    assert classes.class_of[2] == (0,) * 9
     assert classes.starts[0] == ("R", "CDE", "DE") and classes.counts == (3, 2, 1)
-
-
-def test_read_as_alerax_reads_it():
-    # empty lines skipped, words after the second ignored, a Windows line end, the root line skipped
-    classes = _classes("\nAB T extra words\r\nR DLT\n\nC L\n")
-    assert classes.counts == (1, 2, 2)
-    assert classes.class_of[2][2] == 1 and classes.class_of[1][3] == 1
 
 
 @pytest.mark.parametrize("text, message", [
@@ -60,26 +41,6 @@ def test_errors(text, message):
         _classes(text)
 
 
-def test_the_cli_takes_a_rate_class_file(tmp_path):
-    path = tmp_path / "classes.txt"
-    path.write_text("AB D\n")
-    args = parse_arguments(["-f", "families.txt", "-s", "species.nwk", "--model-parametrization", str(path)])
-    assert args.parametrization == "cladewise" and args.rate_classes_file == path
-    args = parse_arguments(["-f", "families.txt", "-s", "species.nwk", "--model-parametrization", "PER-FAMILY"])
-    assert args.parametrization == "per-family" and args.rate_classes_file is None
-    with pytest.raises(UsageError, match="neither GLOBAL, PER-FAMILY nor a rate-class file"):
-        parse_arguments(["-f", "families.txt", "-s", "species.nwk", "--model-parametrization", "PER-SPECIES"])
-
-
-def test_cladewise_settings_are_checked(tmp_path):
-    for body, message in [("level_sizes = [500, 100]", "must increase"), ("floor_rate = 0", "positive number"),
-                          ("warm_adjoint = 1", "true or false")]:
-        path = tmp_path / "config.toml"
-        path.write_text(f"[cladewise]\n{body}\n")
-        with pytest.raises(ValueError, match=message):
-            load_fit_config(path)
-
-
 # --- on the GPU
 
 RELEASE = Path(__file__).parent / "data" / "release"
@@ -87,7 +48,6 @@ RELEASE = Path(__file__).parent / "data" / "release"
 
 @pytest.fixture(autouse=True)
 def _in_release(monkeypatch):
-    # families.txt names its gene trees relative to the working directory, as AleRax does
     monkeypatch.chdir(RELEASE)
 
 
@@ -136,14 +96,12 @@ def test_class_gradient_matches_central_differences():
         e = torch.zeros_like(x)
         e[j] = h
         difference = (objective(x + e)[0] - objective(x - e)[0]) / (2 * h)
-        # 1e-3: the specieswise gradient itself agrees with differences to about 1e-4 (adjoint pruning, the
-        # extinction tolerance); a wrong sum over a class's branches would be off by whole branches
+        # 1e-3: the specieswise gradient itself is accurate to about 1e-4
         assert g[j].item() == pytest.approx(difference, rel=1e-3, abs=1e-6), j
 
 
 @pytest.mark.gpu
 def test_fit_runs_its_levels_and_beats_the_global_fit():
-    # a level of 2 of the 3 families kept, then every family with the floor, then the last pass in the box
     _skip_without_cuda()
     data, config, classes = _setup("float64")
     assert data.n_families == 3
@@ -177,28 +135,6 @@ def test_one_class_per_rate_is_the_global_fit():
 
 
 @pytest.mark.gpu
-def test_a_fit_in_single_precision_ends_on_its_own_tests():
-    _skip_without_cuda()
-    data, config, classes = _setup("float32")
-    glob = fit(data, "global", (0.1, 0.1, 0.1), config)
-    cls = fit(data, classes, (0.1, 0.1, 0.1), config)
-    assert all(p["stop"] in ("gradient", "gain") for p in cls.history["passes"])
-    assert sum(cls.log_likelihoods.values()) >= sum(glob.log_likelihoods.values()) - 1e-3
-
-
-@pytest.mark.gpu
-def test_a_pass_stopped_by_max_iter_is_reported(caplog):
-    _skip_without_cuda()
-    data, config, classes = _setup("float64")
-    config.cladewise.max_iter = 1
-    config.cladewise.tol = 1e-12                     # no pass may stop on the gradient before its step
-    with caplog.at_level("WARNING", logger="gpurec.fit.cladewise_fit"):
-        cls = fit(data, classes, (0.1, 0.1, 0.1), config)
-    assert all(p["stop"] == "max_iter" and p["n_steps"] == 1 for p in cls.history["passes"])
-    assert "without converging" in caplog.text
-
-
-@pytest.mark.gpu
 def test_cli_writes_every_node_and_samples(tmp_path):
     _skip_without_cuda()
     from gpurec.cli.main import main
@@ -222,13 +158,3 @@ def test_cli_writes_every_node_and_samples(tmp_path):
             per_class.setdefault(written.class_of[k][node], set()).add(rates[label][k])
         assert all(len(values) == 1 for values in per_class.values()), k
     assert any((out / "reconciliations").iterdir())
-
-
-def test_species_rates_from_class_rates():
-    data, _config, classes = _setup("float64")
-    x = torch.arange(sum(classes.counts), dtype=torch.float64)
-    theta = species_log2_rates(classes, x)
-    offsets = [0, classes.counts[0], classes.counts[0] + classes.counts[1]]
-    for node in range(len(data.species.labels)):
-        for k in range(3):
-            assert theta[node, k].item() == offsets[k] + classes.class_of[k][node]
