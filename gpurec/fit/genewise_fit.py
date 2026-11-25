@@ -38,7 +38,9 @@ from gpurec.api.model import cuda_device
 from gpurec.api.solver_options import SolverOptions
 from gpurec.config import GpurecConfig
 from gpurec.core.inference.solver import solve_forward_residual
-from gpurec.optimization import clamp_log_rate_, log2_rate_bounds, project_rate_gradient_
+from gpurec.optimization import (
+    box_trust_step, clamp_log_rate_, floored_hessian, log2_rate_bounds, project_rate_gradient_,
+)
 from gpurec.solver.value_and_grad import forward_solve
 from gpurec.solver.hvp.exact import make_exact_hvp
 
@@ -308,15 +310,8 @@ def fit_genewise(
                         continue
             if it % 5 == 0 or Hd is None or Hd.shape[0] != sub.shape[0]:
                 H = _analytic_hessian(m, sub, pi_cur)
-                e, V = torch.linalg.eigh(H)
-                Hd = V @ torch.diag_embed(e.clamp(min=mu)) @ V.transpose(1, 2)   # convexify -> PD
-            fixed = ((sub >= hi - bounds.bound_active_eps) & (g < 0)) | \
-                ((sub <= lo + bounds.bound_active_eps) & (g > 0))
-            free = (~fixed).float()
-            Hred = Hd * free.unsqueeze(1) * free.unsqueeze(2) + torch.diag_embed(1.0 - free)
-            delta = -torch.linalg.solve(Hred, (g * free).unsqueeze(-1)).squeeze(-1)
-            dn = delta.norm(dim=1, keepdim=True)
-            sub = clamp_(sub + delta * (trust / dn.clamp(min=trust)))   # trust-region cap
+                Hd = floored_hessian(H, mu)
+            sub = box_trust_step(sub, g, Hd, bounds=bounds, trust=trust)
             n_steps += 1
         if active.numel() > 0:
             theta.index_copy_(0, active, sub)
