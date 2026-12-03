@@ -118,6 +118,7 @@ def test_backtracking_reconstructs_selected_family(monkeypatch):
     pibar_offset = -pi_offset
     static = _static()
     static.family_indices = [0, 1]
+    static.leaf_fm_log = None
     static.wave_layout = {"perm": torch.tensor([2, 0, 1])}
     static.pi_forward_state = SimpleNamespace(
         pi_offset=pi_offset,

@@ -93,6 +93,7 @@ def test_pi_wave_forward_rejects_accumulator_narrower_than_residual() -> None:
             value.reshape(-1),
             family_idx=torch.zeros(1, device="cuda", dtype=torch.long),
             accumulator_dtype=torch.float32,
+            leaf_fm_log=None,
         )
 
 

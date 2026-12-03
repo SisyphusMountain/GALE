@@ -41,11 +41,11 @@ class FitResult:
         }
 
 
-def _reported_log_likelihoods(names, nll_bits, model) -> dict[str, float]:
-    """``{family name: log-likelihood in nats}``: the probability of the observed genes, the passes'
-    likelihood (``nll_bits``, bits) times the product of 1 - m over each family's genes
-    (``GeneReconModel.observed_gene_log2_factors``; nothing changes without missing fractions)."""
-    log2_likelihoods = -nll_bits.double().cpu() + model.observed_gene_log2_factors().cpu()
+def _reported_log_likelihoods(names, nll_bits) -> dict[str, float]:
+    """``{family name: log-likelihood in nats}`` from the passes' negative log-likelihoods (``nll_bits``, bits):
+    the probability of the observed genes (with missing fractions, the factor 1 - m of each gene is in the
+    observation term of the passes, as AleRax 1.5.0)."""
+    log2_likelihoods = -nll_bits.double().cpu()
     return {name: float(bits) * LN2 for name, bits in zip(names, log2_likelihoods)}
 
 
@@ -64,7 +64,7 @@ def _check_parametrization(parametrization) -> None:
 
 def _class_result(data, classes, x, config, history, wall_seconds) -> FitResult:
     nll_bits, model = family_nll(data, classes, x, config)
-    log_likelihoods = _reported_log_likelihoods(data.names, nll_bits, model)
+    log_likelihoods = _reported_log_likelihoods(data.names, nll_bits)
     theta = species_log2_rates(classes, x.double().cpu())
     return FitResult(data, "cladewise", theta, log_likelihoods, model, history, wall_seconds, classes)
 
@@ -77,7 +77,7 @@ def _result(data, parametrization, log2_rates, config, history, wall_seconds) ->
     with torch.no_grad():
         model.theta.copy_(log2_rates.to(device=model.theta.device, dtype=model.theta.dtype))
         nll_bits = model.genewise_loss_vector().double().cpu()
-    log_likelihoods = _reported_log_likelihoods(data.names, nll_bits, model)
+    log_likelihoods = _reported_log_likelihoods(data.names, nll_bits)
     return FitResult(data, parametrization, log2_rates.double().cpu(), log_likelihoods, model, history, wall_seconds,
                      None)
 

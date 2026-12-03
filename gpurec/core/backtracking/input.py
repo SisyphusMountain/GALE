@@ -2,6 +2,7 @@ import torch
 
 from gpurec.core.inference.solver import solve_resident_e_pi
 from gpurec.core.native import load_native_module
+from gpurec.core.parameters.fraction_missing import leaf_observation_log_probability
 
 _NATIVE_MODULE = "gpurec_backtrack"
 _NATIVE_LIBRARY = "libgpurec_backtrack.so"
@@ -85,7 +86,10 @@ def family_sampler_arguments(model, static, forward: dict, local_family_index: i
         _numpy(pibar_family, torch.float64),
         _numpy(_family_param(forward["E"], local_family_index), torch.float64),
         _numpy(_family_param(forward["Ebar"], local_family_index), torch.float64),
-        _numpy(_species_param(forward["log_p_s"], model, local_family_index, S), torch.float64),
+        # A leaf branch has no speciation, so the sampler reads log p^S there only for the leaf event: give it
+        # the observation term p^S (1 - m), the one the forward pass used.
+        _numpy(leaf_observation_log_probability(_species_param(forward["log_p_s"], model, local_family_index, S),
+                                                static.leaf_fm_log), torch.float64),
         _numpy(_species_param(forward["log_p_d"], model, local_family_index, S), torch.float64),
         _numpy(forward["receiver_log_probs"], torch.float64),
         _numpy(species_helpers["sp_child1"], torch.int64),

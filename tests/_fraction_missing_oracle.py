@@ -34,10 +34,9 @@ Math implemented (base-2 log space throughout, matching production):
   term is ``1 + log_pD + Pi_left + Pi_right`` (the two copies can carry the two
   child clades in two ways, so it counts twice); leaf clades additionally get
   the leaf term.
-  **E-only fraction-missing (AleRax v1.4.0)**: the Pi/CLV leaf boundary carries
-  NO fraction-missing term. A leaf clade mapped to species column ``s`` keeps the
-  plain speciation ``log_pS[s]`` and every other column is -inf -- exactly the
-  standard no-missing boundary. Fraction-missing enters ONLY the E-step above.
+  **Fraction-missing (AleRax 1.5.0)**: a leaf clade mapped to species column ``s``
+  gets the observation term ``log_pS[s] + log2(1 - m_s)``; every other column is
+  -inf. In the E-step above, a copy reaching a leaf is missed with probability ``m``.
 
 No ``clamp`` anywhere: log2 is only taken on a strictly-positive branch via the
 ``torch.where`` + ``masked_fill(1.0)`` pattern.
@@ -191,14 +190,15 @@ def oracle_nll(species_nwk: str, gene_nwk: str, D: float, L: float, T: float, fr
     sl2_const = log_pS + E_s1            # child2 retained, child1 extinct
 
     # ----- leaf-clade Pi boundary (leaf clades only) -------------------------
-    # E-only model (AleRax v1.4.0): NO fraction-missing term in the Pi/CLV leaf
-    # boundary. A leaf clade mapped to species column ``col`` keeps the plain
-    # speciation ``log_pS[col]``; every other column is -inf (standard no-missing).
+    # Observation term (AleRax 1.5.0): a leaf clade mapped to species column ``col`` gets
+    # log_pS[col] + log2(1 - m_col); every other column is -inf.
+    log2_kept = torch.where(missing_leaf, torch.log2(-torch.expm1(leaf_fm_log * math.log(2.0))),
+                            torch.zeros_like(leaf_fm_log))
     leaf_row = [int(v) for v in fam["leaf_row_index"]]
     leaf_col = [int(v) for v in fam["leaf_col_index"]]
     clade_species_map = torch.full((C, S), NEG_INF, dtype=_DT)
     for gamma, col in zip(leaf_row, leaf_col):
-        clade_species_map[gamma, col] = 0.0  # mapped clade keeps log_pS[col]
+        clade_species_map[gamma, col] = log2_kept[col]
     leaf_term = log_pS + clade_species_map  # -inf where clade_species_map is -inf
 
     # ----- gene-tree CCP splits ---------------------------------------------

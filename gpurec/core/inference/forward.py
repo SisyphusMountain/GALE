@@ -8,6 +8,7 @@ from ..kernels.pi_forward import (
     _select_log_split_probs,
 )
 from ..parameters.extract_parameters import as_family_param, as_family_species
+from ..parameters.fraction_missing import leaf_observation_log_probability
 
 
 def pi_wave_forward(
@@ -27,7 +28,7 @@ def pi_wave_forward(
     pi_iters: int = 6,
     pi_residual_out: torch.Tensor | None = None,
     accumulator_dtype: torch.dtype | None = None,
-    leaf_fm_log: torch.Tensor | None = None,
+    leaf_fm_log: torch.Tensor | None,
 ):
     pi_iters = int(pi_iters)
     if pi_iters < 2 or pi_iters % 2 != 0:
@@ -63,6 +64,7 @@ def pi_wave_forward(
     log_p_s_param = as_family_param(log_p_s, family_rows, S)
     log_p_d_family = as_family_species(log_p_d, S, family_rows)
     log_p_s_family = as_family_species(log_p_s, S, family_rows)
+    leaf_log_p = leaf_observation_log_probability(log_p_s_family, leaf_fm_log)
     uniform_pibar_row_max = torch.empty((C,), dtype=dtype, device=device)
 
     sp_child1 = species_helpers["sp_child1"]
@@ -136,10 +138,9 @@ def pi_wave_forward(
                     sp_subtree_start,
                     sp_subtree_end,
                     wave_layout["leaf_species_index"],
-                    log_p_s_family,
+                    leaf_log_p,
                     family_idx=family_idx,
                     use_receiver_weights=use_receiver_weights,
-                    leaf_fm_log=leaf_fm_log,
                 )
             else:
                 step_input_ws = 0 if local_iter == 1 and not has_leaf_term else None
@@ -168,7 +169,7 @@ def pi_wave_forward(
                     dts_offset,
                     dts_center_offset,
                     leaf_species_idx=wave_layout["leaf_species_index"],
-                    leaf_logp=log_p_s_family,
+                    leaf_logp=leaf_log_p,
                     family_idx=family_idx,
                     pibar_row_max=uniform_pibar_row_max,
                     store_final_pibar=local_iter == pi_iters - 1,
@@ -178,7 +179,6 @@ def pi_wave_forward(
                     pi_residual_out=(
                         pi_residual_out if local_iter == pi_iters - 1 else None
                     ),
-                    leaf_fm_log=leaf_fm_log,
                 )
 
     state = PiState(

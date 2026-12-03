@@ -308,6 +308,7 @@ def test_centered_root_jvp_matches_fp64_uniform_and_weighted(tmp_path: Path) -> 
             e_tol=1e-7,
             alpha=alpha32 if weighted else None,
             u_alpha=u_alpha32,
+            leaf_fm_log=centered_model.batch_statics[0].leaf_fm_log,
         )
 
         _, reference_saved = forward_solve(
@@ -323,6 +324,7 @@ def test_centered_root_jvp_matches_fp64_uniform_and_weighted(tmp_path: Path) -> 
             e_tol=1e-12,
             alpha=alpha64 if weighted else None,
             u_alpha=u_alpha64,
+            leaf_fm_log=reference_model.batch_statics[0].leaf_fm_log,
         )
         torch.testing.assert_close(
             centered_jvp.double(), reference_jvp, rtol=3e-5, atol=3e-6

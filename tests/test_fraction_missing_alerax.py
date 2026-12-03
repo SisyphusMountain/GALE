@@ -20,20 +20,9 @@ fixture will replace the references below.
 Units / sign: GALE's ``stream_batches`` returns a negative log-likelihood in bits; the references
 are log-likelihoods in nats, so ``logL_nats == -nll_bits * ln(2)``.
 
-Fraction-missing in GALE is E-only, as in AleRax: it enters only the extinction ``E`` and carries no
-term in the Pi/CLV numerator.
-
-Note -- the Pi/CLV constant we deliberately did NOT add
-------------------------------------------------------
-The exact generative probability P(observe exactly this family) would additionally
-multiply the numerator by a per-family CONSTANT ``prod_i (1 - f_{l_i})`` -- the
-observation probability ``1 - f`` of each observed gene at its own (matched) leaf.
-That factor is rate-INDEPENDENT: it does not change the fitted D/T/L rates, the
-gradient, the HVP, or the reconciliation posterior (verified numerically to be an
-identical shift across many rate sets). AleRax omits it (it computes a likelihood
-conditioned on the observed genes), so we deliberately omit it too and gpurec matches
-AleRax's convention. Adding it would only shift the absolute logL down by
-``sum_i log(1 - f_{l_i})`` and move gpurec AWAY from AleRax.
+With missing fractions, GALE's observation term of a gene on species s is p^S (1 - m_s), as AleRax
+1.5.0; GALE 2 puts m in the extinction probabilities only (AleRax 1.4.0), so its value differs from
+GALE's by the rate-free factor (1 - m) of each of the fixture's three genes: 3 ln(0.7) nats.
 """
 from __future__ import annotations
 
@@ -52,7 +41,7 @@ _D = _L = _T = 0.1
 _FM = 0.3
 # GALE 2's float64 log-likelihoods (nats) of the fixture, [model] duplication_split_factor = 2, E and
 # Pi converged (e_tol 1e-13). Corrected GALE 1.0 gave the same values to 1.3e-15 nats.
-_GALE2_NATS = {0.0: -3.6334329815493445, _FM: -3.049772164269457}
+_GALE2_NATS = {0.0: -3.6334329815493445, _FM: -3.049772164269457 + 3 * math.log(1.0 - _FM)}
 # Both programs iterate to convergence in float64: they agree to rounding.
 _TOL_NATS = 1e-9
 
@@ -111,7 +100,6 @@ def test_base_model_matches_reference_fm0(gpurec_numbers):
 
 
 def test_fraction_missing_matches_reference_fm03(gpurec_numbers):
-    """fm=0.3: the absolute forward log-likelihood with fraction-missing (E-only model) against the
-    reference."""
+    """fm=0.3: the absolute forward log-likelihood with fraction-missing against the reference."""
     g, ref = gpurec_numbers[_FM], _GALE2_NATS[_FM]
     assert abs(g - ref) < _TOL_NATS, f"fm=0.3 mismatch: gpurec={g:.12f} nats, reference={ref:.12f} nats"

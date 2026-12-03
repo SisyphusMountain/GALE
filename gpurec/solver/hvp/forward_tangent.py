@@ -31,6 +31,7 @@ from gpurec.core.kernels.pi_forward import (
 )
 from gpurec.core.kernels.dts_tangent import compute_dts_tangent
 from gpurec.core.kernels.e_step_tangent import e_tangent_fixed_point
+from gpurec.core.parameters.fraction_missing import leaf_observation_log_probability
 from gpurec.core.kernels.wave_tangent import (
     compute_wave_step_tangent, compute_wave_step_tangent_selfloop,
 )
@@ -88,8 +89,9 @@ def param_jvp_weighted(static, theta, alpha, u_theta, u_alpha):
     return tangents
 
 
-def wave_step_constants(sv, S):
-    """Base per-family wave-step constants (mirrors pi_wave_forward)."""
+def wave_step_constants(sv, S, leaf_fm_log):
+    """Base per-family wave-step constants (mirrors pi_wave_forward); ``leaf_fm_log`` ([S], log2 of the
+    missing fractions, or None) gives the observation term p^S (1 - m)."""
     family_rows = int(sv["E"].shape[0])
     extinction = as_family_species(sv["E"], S, family_rows)
     extinction_complement = as_family_species(sv["Ebar"], S, family_rows)
@@ -115,7 +117,7 @@ def wave_step_constants(sv, S):
         "speciation_child2_const": speciation_log_probability
         + extinction_child1,
         "max_transfer": max_transfer,
-        "leaf_log_probability": speciation_log_probability,
+        "leaf_log_probability": leaf_observation_log_probability(speciation_log_probability, leaf_fm_log),
         "duplication_log_probability_param": as_family_param(
             sv["log_pD"], family_rows, S
         ),
@@ -206,7 +208,7 @@ def _wave_tangent_constants(static, theta, v, sv, S, e_tol, raw_out=None,
 
 def jvp_root_scores(static, theta, v, sv, *, self_tol=None, self_max_iter=DEFAULT_SELF_MAX_ITER, e_tol=None,
                     self_iters=None, return_full=False, keep_d_dts=True, fused_selfloop=True,
-                    alpha=None, u_alpha=None, leaf_fm_log=None):
+                    alpha=None, u_alpha=None, leaf_fm_log):
     """d(Pi_root)/d[theta;alpha] . [v;u_alpha]  -> tensor [n_root_rows, S].
 
     ``self_iters`` (int): run the per-wave self-loop for a FIXED number of Jacobi steps with
@@ -252,7 +254,7 @@ def jvp_root_scores(static, theta, v, sv, *, self_tol=None, self_max_iter=DEFAUL
     use_receiver_weights = bool(weighted) and not receiver_weights_are_uniform(alpha)
     receiver_log_probs = sv["receiver_log_probs"]
 
-    base = wave_step_constants(sv, S)
+    base = wave_step_constants(sv, S, leaf_fm_log)
     raw = {} if return_full else None
     tangent_constants = _wave_tangent_constants(
         static, theta, v, sv, S, e_tol, raw_out=raw,

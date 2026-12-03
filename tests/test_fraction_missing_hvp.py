@@ -1,9 +1,8 @@
 """Exact second-order (HVP) fraction-missing correctness for the rate parameters ``theta``.
 
-Fraction-missing is E-ONLY (it enters the extinction E at leaf species and NOTHING in
-Pi/reconciliation), so the exact analytic HVP w.r.t. ``theta`` only needs the E-step tangent to
-inject the fixed leaf boundary and the point-cache adjoint to be built with the same boundary.
-fraction_missing is a CONSTANT input: no gradient or curvature is taken w.r.t. it.
+Fraction-missing enters the extinction E at leaf species (p^S m) and the observation term of the
+reconciliation rows (p^S (1 - m), a rate-free factor). fraction_missing is a CONSTANT input: no
+gradient or curvature is taken w.r.t. it.
 
 FIXTURE NOTE. The task's exact gene tree ``((A_1,B_1),C_1)`` (matching the species topology) is
 rate-DEGENERATE: its NLL is EXACTLY constant in ``theta`` (unique speciation-only reconciliation ->

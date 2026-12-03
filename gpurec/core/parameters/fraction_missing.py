@@ -2,10 +2,13 @@
 """Host-side construction of the per-species fraction-missing leaf boundary.
 
 ``fraction_missing_s = 1 - p_obs_s`` is the probability that a gene present in
-species ``s`` is unobserved at that leaf. It enters the E-step and Pi recurrence
-as a leaf boundary.
+species ``s`` is unobserved at that leaf. It enters the extinction probabilities
+(a copy reaching leaf ``s`` is missed: ``p^S m_s``) and the observation term of
+the reconciliation rows (a gene observed on ``s``: ``p^S (1 - m_s)``), as AleRax 1.5.0.
 """
 from __future__ import annotations
+
+import math
 
 import torch
 
@@ -89,3 +92,16 @@ def build_fraction_missing_tensors(
         torch.full_like(fm, NEG_INF),
     )
     return leaf_fm_log
+
+
+def leaf_observation_log_probability(log_p_s: torch.Tensor, leaf_fm_log: torch.Tensor | None) -> torch.Tensor:
+    """log2 of the observation term of a gene on species ``s``, ``p^S_s (1 - m_s)``, ``[..., S]`` from
+    ``log_p_s`` (``[..., S]``, log2 p^S) and ``leaf_fm_log`` (``[S]``, log2 m, -inf where nothing is missing).
+
+    Only the leaf term of the gene's own species reads it, and a leaf branch has no speciation, so the
+    other columns are never used for anything else. ``log2(1 - m)`` does not depend on the rates: the
+    derivatives of this term are those of ``log_p_s``."""
+    if leaf_fm_log is None:
+        return log_p_s
+    log2_kept = torch.log2(-torch.expm1(leaf_fm_log.to(device=log_p_s.device, dtype=log_p_s.dtype) * math.log(2.0)))
+    return log_p_s + log2_kept

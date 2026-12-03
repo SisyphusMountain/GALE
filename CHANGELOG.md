@@ -39,6 +39,16 @@
   for no escape); its result gives the flagged and refitted families.
 
 ### Changed
+- **With a fraction-missing file, the factor `1 - m` of each observed gene is in the reconciliation
+  rows.** The observation term of a gene on leaf species `s` is `p^S (1 - m_s)`, as in AleRax 1.5.0
+  (`UndatedDTLMultiModel.hpp`, "S and observed scenario"), in the forward pass, the gradient, the
+  second derivatives and the sampler (`gpurec.core.parameters.fraction_missing.leaf_observation_log_probability`);
+  `GeneReconModel.observed_gene_log2_factors`, which added it to the reported log-likelihoods afterwards,
+  is removed. The reported log-likelihoods, fitted rates, gradients and sampled reconciliations are
+  unchanged (the factor does not depend on the rates); the loss the fit minimises now includes it. The
+  Pi kernels lose an unused branch that, when given the missing fractions, added `p^S m` on every other
+  leaf species (no caller passed them); it would have counted a missed copy, already in the extinction
+  probabilities, a second time.
 - **`load_families` refuses a `max_clade_split_ratio` of 0 or less.** It used to take it as a limit and drop
   every family ("no gene family is left after filtering"); AleRax's convention, where such a value on the
   command line means no limit, is the CLI's (it passes `None`), and `None` is the way to ask for no limit.

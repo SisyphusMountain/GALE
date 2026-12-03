@@ -32,9 +32,8 @@ for line in open(RATES):
 assert set(rates) == set(data.names), "rates file and family file name different families"
 theta = torch.tensor([rates[name] for name in data.names], dtype=model.theta.dtype, device=model.theta.device)
 out = model.genewise_loss_vector_and_grad(theta=theta, need_grad=False)
-# The probability of the observed genes, as gale reports it (gpurec/interface.py _reported_log_likelihoods): the
-# passes' likelihood times the product of 1 - m over each family's genes (zero in bits without missing fractions).
-ll = (-out[0].double().cpu() + model.observed_gene_log2_factors().cpu()) * math.log(2.0)
+# The probability of the observed genes, as gale reports it (gpurec/interface.py _reported_log_likelihoods).
+ll = -out[0].double().cpu() * math.log(2.0)
 with open(OUT, "w") as f:
     for name, v in zip(data.names, ll.tolist()):
         f.write(f"{name} {v!r}\n")

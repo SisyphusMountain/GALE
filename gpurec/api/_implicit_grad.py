@@ -18,6 +18,7 @@ from gpurec.core.parameters.extract_parameters import (
     resolve_accumulator_dtype,
 )
 from gpurec.core.kernels.e_step import e_step_triton_autograd
+from gpurec.core.parameters.fraction_missing import leaf_observation_log_probability
 
 _NEG_INF = float("-inf")
 
@@ -218,6 +219,7 @@ def implicit_grad_loglik_vjp_wave(
     )
     log_pD_param, log_pS_param = (as_family_param(x, family_rows, S) for x in (log_pD, log_pS))
     DL_family = 1.0 + log_pD_family + E_family
+    leaf_log_p = leaf_observation_log_probability(log_pS_family, leaf_fm_log)
     SL1_family = log_pS_family + as_family_species(E_s2, S, family_rows)
     SL2_family = log_pS_family + as_family_species(E_s1, S, family_rows)
     accumulated_rhs = torch.zeros(C, S, device=device, dtype=dtype)
@@ -341,12 +343,7 @@ def implicit_grad_loglik_vjp_wave(
             None,
             neumann_terms=neumann_terms,
             leaf_species_idx=leaf_species_idx,
-            leaf_logp=log_pS_family,
-            # E-only fraction-missing (AleRax v1.4.0 model): the Pi backward gets
-            # NO fraction-missing leaf term, matching the Pi forward. Fraction-missing
-            # flows only through the E-step gradient (_e_adjoint_and_theta_vjp below,
-            # which forwards `leaf_fm_log` to its e_step_triton_autograd calls).
-            leaf_fm_log=None,
+            leaf_logp=leaf_log_p,
             has_leaf_term=has_leaf_term,
             active_mask=active_mask,
             species_parent=species_helpers["sp_parent"],

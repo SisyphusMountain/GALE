@@ -100,10 +100,8 @@ def solve_resident_e_pi(
         pi_iters=solver_options.pi_iters if pi_iters is None else int(pi_iters),
         pi_residual_out=pi_residual_out,
         accumulator_dtype=accumulator_dtype,
-        # E-only fraction-missing (AleRax v1.4.0 model): fraction-missing enters
-        # ONLY the extinction E-step above; the Pi/reconciliation numerator gets
-        # no fraction-missing leaf term, so None here (never `static.leaf_fm_log`).
-        leaf_fm_log=None,
+        # the observation term of a gene on species s is p^S (1 - m_s) (AleRax 1.5.0)
+        leaf_fm_log=static.leaf_fm_log,
     )
     root_rows, pi_wave, pibar_wave, pibar_row_max, pi_state = pi_forward_result
     static.pi_forward_state = pi_state

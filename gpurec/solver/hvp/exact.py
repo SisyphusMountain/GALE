@@ -80,11 +80,7 @@ def build_point_cache(static, theta, col_weights, sv, *, origination_log_probs=N
         origination_log_probs=origination_log_probs, origination_probs=origination_probs,
         reserved_scratch_bytes=_warm_reserved_scratch_bytes(static),
         warm_v=warm_v,
-        # Fraction-missing is E-only and fixed; thread it so the cached first-order
-        # adjoint (wE) + cotangents match the fraction-missing forward. Without this the
-        # HVP's point cache would be fraction-missing-wrong (its first-order gradient would
-        # not match the production autograd gradient), corrupting every second-order term
-        # built on the cache. vjp_root_to_theta already accepts leaf_fm_log (see gauss_newton.py).
+        # Missing fractions (fixed inputs): the cached first-order adjoint must match the forward.
         leaf_fm_log=static.leaf_fm_log,
     )
     return grad_theta, grad_col, cache
@@ -234,10 +230,8 @@ def make_exact_hvp_single(static, theta, col_weights, sv, *, cache=None, debug_o
     # non-uniform base -> weighted paths LIVE so the backward/cache + receiver-weight
     # cotangent are finite.
     use_receiver_weights = not receiver_weights_are_uniform(col_weights)
-    # Fixed fraction-missing leaf boundary (log2, [S]); None => no fraction-missing (fast default).
-    # It is E-ONLY: threaded into the E-step primal recomputations + the E-step tangent fixed point
-    # so the second-order theta curvature is correct with fraction_missing>0. fraction_missing is a
-    # constant input -> no gradient / curvature is accumulated with respect to it.
+    # Missing fractions (log2, [S]; None without them): p^S m in the extinction step, p^S (1 - m) in the
+    # observation term (wave_step_constants). Constant inputs: no derivative with respect to them.
     leaf_fm_log = static.leaf_fm_log
     family_idx = static.rate_family_idx
     species_child1 = sh["sp_child1"]
@@ -292,7 +286,7 @@ def make_exact_hvp_single(static, theta, col_weights, sv, *, cache=None, debug_o
     wE = cache["e_side"]["wE"]
     reserved_scratch_bytes = _warm_reserved_scratch_bytes(static)
 
-    wave_constants = wave_step_constants(sv, S)
+    wave_constants = wave_step_constants(sv, S, leaf_fm_log)
     pibar_row_max = sv["pibar_row_max"]
     receiver_log_probs = sv["receiver_log_probs"]
     as_family_matrix = lambda tensor: as_family_species(tensor, S, G)
