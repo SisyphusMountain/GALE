@@ -21,8 +21,9 @@ Units / sign: GALE's ``stream_batches`` returns a negative log-likelihood in bit
 are log-likelihoods in nats, so ``logL_nats == -nll_bits * ln(2)``.
 
 With missing fractions, GALE's observation term of a gene on species s is p^S (1 - m_s), as AleRax
-1.5.0; GALE 2 puts m in the extinction probabilities only (AleRax 1.4.0), so its value differs from
-GALE's by the rate-free factor (1 - m) of each of the fixture's three genes: 3 ln(0.7) nats.
+1.5.0. The GALE 2 value below was computed before GALE 2 made the same change (GALE-private c8eb999),
+with m in the extinction probabilities only (AleRax 1.4.0), so the factor (1 - m) of each of the
+fixture's three genes, 3 ln(0.7) nats, is added to it.
 """
 from __future__ import annotations
 
