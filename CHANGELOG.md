@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0 — 2026-12-08
 
 ### Added
 - **Where a family starts: `--origination ROOT`, as AleRax.** `gale --origination` takes `UNIFORM`
@@ -59,7 +59,7 @@
 - **`load_families` refuses a `max_clade_split_ratio` of 0 or less.** It used to take it as a limit and drop
   every family ("no gene family is left after filtering"); AleRax's convention, where such a value on the
   command line means no limit, is the CLI's (it passes `None`), and `None` is the way to ask for no limit.
-- **The package version is 1.0.1.** `pyproject.toml` still said 0.1.0 in the 1.0 release, so `gale` wrote
+- **The package version is 1.0.** `pyproject.toml` still said 0.1.0 at the first tag of 1.0, so `gale` wrote
   "GALE 0.1.0" at the top of its log and run records did not name the release they ran.
 - **With a fraction-missing file, the reported log-likelihoods are those of the observed genes.** A
   gene observed on a leaf species missing a fraction `m` of its genes is observed with probability
@@ -73,7 +73,7 @@
   at most (0.74 nats median and 19.3 at most before); `tests/test_observed_gene_factor.py` compares
   with AleRax 1.5.0 on ((A,B),(C,D)) with and without missing fractions.
 
-## 1.0 — 2026-11-01
+## First tag of 1.0 — 2026-11-01
 
 First release. Based on the development state of 4 August 2026 (commit 27cdc472). The tag `1.0`
 was first placed on 22 October 2026 on code with the modelling error corrected below; it now
