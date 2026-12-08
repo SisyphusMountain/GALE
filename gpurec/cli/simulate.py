@@ -38,10 +38,8 @@ def _parser() -> argparse.ArgumentParser:
                         "branch (GALE fits no receiver weights: its likelihood takes them all equal, "
                         "as UNIFORM)")
     p.add_argument("--origination", required=True, choices=("UNIFORM", "ROOT"),
-                   help="branch of a family's first copy: UNIFORM, every branch equally likely (gale "
-                        "--origination UNIFORM, the only start GALE fits); ROOT, always the root branch "
-                        "(AleRax's --origination ROOT, for comparisons with AleRax: GALE cannot fit "
-                        "these families with the start they were made with)")
+                   help="branch of a family's first copy: UNIFORM, every branch equally likely; ROOT, always "
+                        "the root branch (as gale --origination)")
     p.add_argument("--families", required=True, type=int, help="families kept (each leaves a gene)")
     p.add_argument("--seed", required=True, type=int)
     p.add_argument("--max-copies", required=True, type=int,

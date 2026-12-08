@@ -110,6 +110,7 @@ def main(argv: list[str]) -> int:
             max_clade_split_ratio=args.max_clade_split_ratio,
             fraction_missing=args.fraction_missing_file,
             skip_family_filtering=args.skip_family_filtering,
+            origination=args.origination,
         )
         parametrization = args.parametrization
         if args.rate_classes_file is not None:

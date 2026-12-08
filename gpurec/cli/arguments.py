@@ -15,12 +15,12 @@ ALERAX_DEFAULT_MIN_COVERED_SPECIES = 4
 ALERAX_DEFAULT_TRIM_RATIO = 0.0
 ALERAX_DEFAULT_MAX_CLADE_SPLIT_RATIO = -1.0
 ALERAX_DEFAULT_PARAMETRIZATION = "GLOBAL"
+ALERAX_DEFAULT_ORIGINATION = "UNIFORM"
 # AleRax options that describe a model choice; GALE implements exactly one value of each.
 FIXED_VALUE_OPTIONS = {
     "--rec-model": "UndatedDTL",
     "--transfer-constraint": "PARENTS",
     "--gene-tree-rooting": "UNIFORM",
-    "--origination": "UNIFORM",
     "--species-tree-search": "SKIP",
 }
 # AleRax's one-letter spellings of the options above (src/ale/AleArguments.cpp).
@@ -33,6 +33,8 @@ DEPRECATED_OPTIONS = {
     "--gene-tree-sample-frequency": "now --ccp-sample-frequency, which GALE does not support",
 }
 PARAMETRIZATIONS = {"GLOBAL": "global", "PER-FAMILY": "per-family"}
+# AleRax's --origination values GALE implements (AleRax also has LCA and OPTIMIZE, which GALE does not).
+ORIGINATIONS = {"UNIFORM": "uniform", "ROOT": "root"}
 NAMED_SPECIES_TREES = ("Random", "MiniNJ", "NJst", "WMiniNJ", "Ustar", "Cherry", "CherryPro")
 
 
@@ -49,6 +51,7 @@ class RunArguments:
     rate_classes_file: Path | None
     start_rates: tuple[float, float, float]
     fix_rates: bool
+    origination: str
     samples: int
     seed: int
     fraction_missing_file: Path | None
@@ -96,6 +99,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--l", type=float, default=ALERAX_DEFAULT_RATE, help="loss rate (start value)")
     parser.add_argument("--t", type=float, default=ALERAX_DEFAULT_RATE, help="transfer rate (start value)")
     parser.add_argument("--fix-rates", action="store_true", help="evaluate at --d --l --t without fitting")
+    parser.add_argument("--origination", default=ALERAX_DEFAULT_ORIGINATION,
+                        help="UNIFORM (a family starts on any branch of the species tree, all equally likely) "
+                             "or ROOT (always at the top of the species tree's root branch)")
     parser.add_argument("-g", "--gene-tree-samples", type=int, default=ALERAX_DEFAULT_SAMPLES,
                         help="reconciliations sampled per family (0: none)")
     parser.add_argument("--seed", type=int, default=ALERAX_DEFAULT_SEED)
@@ -155,6 +161,11 @@ def parse_arguments(argv: list[str]) -> RunArguments:
         problems.append("--trim-ratio must be at least 0 and less than 1")
     if args.gene_tree_samples < 0:
         problems.append("-g/--gene-tree-samples must be 0 or more")
+    if args.origination not in ORIGINATIONS:
+        problems.append(f"--origination {args.origination} is not supported (only UNIFORM or ROOT)")
+    elif args.origination == "ROOT" and args.gene_tree_samples > 0:
+        problems.append("--origination ROOT samples no reconciliations yet (the sampler draws the first branch "
+                        "as UNIFORM): add -g 0")
     if problems:
         raise UsageError("; ".join(problems))
     return RunArguments(
@@ -165,6 +176,7 @@ def parse_arguments(argv: list[str]) -> RunArguments:
         rate_classes_file=rate_classes_file,
         start_rates=(args.d, args.l, args.t),
         fix_rates=args.fix_rates,
+        origination=ORIGINATIONS[args.origination],
         samples=args.gene_tree_samples,
         seed=args.seed,
         fraction_missing_file=None if args.fraction_missing_file is None else Path(args.fraction_missing_file),

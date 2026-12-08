@@ -241,7 +241,7 @@ def test_command_line_writes_samples_family_by_family(tmp_path, monkeypatch):
 
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     result = evaluate(data, parametrization="global", rates=(0.1, 0.1, 0.1), config=load_fit_config(None))
     write_alerax(result, dict(iter_family_reconciliations(result.model, result.data, 3, 5)), tmp_path / "python")

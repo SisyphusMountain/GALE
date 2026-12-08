@@ -87,6 +87,7 @@ AleRax's.
 | `--model-parametrization` | `GLOBAL` | `GLOBAL`, `PER-FAMILY`, or a rate-class file (see "Rate classes") |
 | `--d`, `--l`, `--t` | 0.1 each, must be > 0 | starting rates, or the rates used with `--fix-rates` |
 | `--fix-rates` | off | evaluate likelihoods only |
+| `--origination` | `UNIFORM` | `UNIFORM` (a family starts on any branch, all equally likely) or `ROOT` (always the root branch); with `ROOT`, `-g 0` (no sampling yet) |
 | `-g/--gene-tree-samples N` | 100 | samples per family; 0 = no sampling |
 | `--seed N` | 123 | sampling seed |
 | `--fraction-missing-file FILE` | none | lines `species fraction`; must cover every leaf species |
@@ -99,8 +100,7 @@ AleRax's.
 ### Accepted only with the value that describes GALE's model
 
 `-r/--rec-model UndatedDTL`, `--transfer-constraint PARENTS`,
-`--gene-tree-rooting UNIFORM`, `--origination UNIFORM`,
-`--species-tree-search SKIP`. Any other value is an error.
+`--gene-tree-rooting UNIFORM`, `--species-tree-search SKIP`. Any other value is an error.
 (`PARENTS` is AleRax's name for "a transfer may not go to the donor or to
 one of its ancestors", which is GALE's rule.)
 
@@ -280,11 +280,8 @@ The model GALE's likelihood computes:
 - **Where a family starts.** One gene copy, on a branch given by
   `origination`: `"uniform"` (command line `UNIFORM`), every branch of the
   species tree equally likely, leaf branches, internal branches and the
-  root branch, which is the start GALE's likelihood assumes; or `"root"`
-  (`ROOT`), always the root branch, as AleRax's `--origination ROOT`.
-  GALE's likelihood does not implement the root start (`--origination`
-  takes only `UNIFORM`): `ROOT` is for comparisons with AleRax, and GALE
-  cannot fit such families under the start they were made with.
+  root branch; or `"root"` (`ROOT`), always the root branch, as AleRax's
+  `--origination ROOT`. GALE fits both (`gale --origination`).
 - **What one copy does.** A copy on branch e undergoes one event, with
   probabilities proportional to 1 (speciation), D (duplication), L (loss)
   and T (transfer), the rates of branch e (relative to speciation, as

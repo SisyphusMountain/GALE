@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 
 # File extensions taken from a directory of gene trees (AleRax .ale files and Newick files).
 _TREE_SUFFIXES = (".ale", ".newick", ".nwk")
+# Where a family starts (AleRax's --origination), the two choices GALE implements: "uniform", on any
+# branch of the species tree with the same probability; "root", always at the top of the species
+# tree's root branch (every other branch's start weight minus infinity, so its probability is zero).
+ORIGINATIONS = ("uniform", "root")
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,7 @@ class FamilyData:
     covered_species: tuple[frozenset[str], ...]
     dropped: tuple[tuple[str, str], ...]
     fraction_missing: dict[str, float] | None
+    origination: str
 
     @property
     def n_families(self) -> int:
@@ -58,7 +63,7 @@ class FamilyData:
         species_raw["unnorm_row_max"] = self.species_raw["unnorm_row_max"].to(
             config.precision.accumulator_torch_dtype
         )
-        return GeneReconModel.from_preprocessed(
+        model = GeneReconModel.from_preprocessed(
             species_raw,
             [self.families[i] for i in indices],
             mode=mode,
@@ -72,6 +77,13 @@ class FamilyData:
             batch_packing=DEFAULT_BATCH_PACKING,
             max_wave_size=DEFAULT_MAX_WAVE_SIZE,
         )
+        # The start weights are natural-log weights over the species tree's branches, in the
+        # numbering of the preprocessed tree (``self.species``); all equal is the uniform start.
+        if self.origination == "root":
+            with torch.no_grad():
+                model.origination_weights.fill_(-math.inf)
+                model.origination_weights[self.species.root] = 0.0
+        return model
 
 
 def _family_entries(families) -> list[FamilyEntry]:
@@ -138,8 +150,14 @@ def load_families(
     max_clade_split_ratio: float | None,
     fraction_missing: Path | None,
     skip_family_filtering: bool,
+    origination: str,
 ) -> FamilyData:
-    """Read gene families and apply AleRax 1.4.0's family filtering, in AleRax's order."""
+    """Read gene families and apply AleRax 1.4.0's family filtering, in AleRax's order.
+
+    ``origination``: where every family starts, one of ``ORIGINATIONS``; every model built from
+    the result uses it."""
+    if origination not in ORIGINATIONS:
+        raise ValueError(f"origination must be one of {ORIGINATIONS}, got {origination!r}")
     if not 0.0 <= trim_ratio < 1.0:
         raise ValueError(f"trim_ratio must be at least 0 and less than 1, got {trim_ratio}")
     if max_clade_split_ratio is not None and not max_clade_split_ratio > 0.0:
@@ -212,4 +230,5 @@ def load_families(
         covered_species=tuple(covered[i] for i in order),
         dropped=tuple(dropped),
         fraction_missing=None if fraction_missing is None else _fraction_missing(Path(fraction_missing), species),
+        origination=origination,
     )

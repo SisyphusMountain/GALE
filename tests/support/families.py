@@ -12,5 +12,5 @@ def family_data(species_tree: Path, gene_trees: list[Path]) -> FamilyData:
         trim_ratio=0.0,
         max_clade_split_ratio=None,
         fraction_missing=None,
-        skip_family_filtering=True,
+        skip_family_filtering=True, origination="uniform",
     )

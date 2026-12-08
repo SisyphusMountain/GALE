@@ -6,6 +6,7 @@ import hashlib
 import torch
 
 from gpurec.core.backtracking.input import _load_native_module, batch_forward, family_sampler_arguments
+from gpurec.core.inference.solver import origination_weights_are_uniform
 from gpurec.reconciliation.tree import tree_from_sampler_nodes
 
 
@@ -22,6 +23,10 @@ def iter_family_reconciliations(model, data, n: int, seed: int):
     """
     if n < 0:
         raise ValueError(f"the number of samples must be non-negative, got {n}")
+    if not origination_weights_are_uniform(model.origination_weights):
+        # The native sampler draws a family's first branch from the root clade's row alone, as
+        # with equal start weights; it has no input for other weights.
+        raise ValueError("reconciliations can only be sampled with the uniform origination")
     native = _load_native_module()
     for static in model.batch_statics:
         # Gradient tracking is switched off only while this batch is computed, not across the

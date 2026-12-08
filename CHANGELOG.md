@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Added
+- **Where a family starts: `--origination ROOT`, as AleRax.** `gale --origination` takes `UNIFORM`
+  (AleRax's default: any branch of the species tree, all equally likely) or `ROOT` (always the top of
+  the species tree's root branch). Python: `load_families(..., origination="uniform" | "root")`, with
+  no default; every model built from the families uses it (fits, evaluations, likelihoods). With
+  `ROOT`, every branch but the root has start weight minus infinity, so probability exactly 0.
+  Reconciliations cannot be sampled with `ROOT` yet (the sampler draws the first branch as with the
+  uniform start): the command line asks for `-g 0`. Checks (`tests/test_origination_root.py`): AleRax
+  1.5.0's log-likelihood with `--origination ROOT` at fixed rates, the start weights, the arguments.
 - **Rate classes: `--model-parametrization <file>`, AleRax's custom parametrization** (README,
   "Rate classes"; settings in `[cladewise]`). Python: pass `gpurec.read_rate_classes(...)` as the
   parametrization of `fit` and `evaluate`.
@@ -15,9 +23,8 @@
   and a minimum number of genes per family, both with the attempts drawn again counted. The same seed
   gives the same families for any number of threads. Every option is required (README, "Simulating gene
   families"). GALE fits what it makes with global or per-family rates, equal receiver weights, the
-  uniform start and a minimum of 1 gene; per-species rates, unequal receiver weights, the root start
-  (GALE's `--origination` takes only `UNIFORM`) and a larger minimum are offered for other programs,
-  such as AleRax. `gpurec-preprocess` gains `species_payload` (the species-tree arrays of a species
+  uniform or the root start and a minimum of 1 gene; per-species rates, unequal receiver weights and a
+  larger minimum are offered for other programs, such as AleRax. `gpurec-preprocess` gains `species_payload` (the species-tree arrays of a species
   tree file alone), which the simulator reads its species tree with.
   Checks (`tests/test_simulate.py`): the frequency of each unrooted gene tree against GALE's
   likelihood of it (GPU), the rates GALE's fit recovers (GPU), the share of attempts that leave no gene

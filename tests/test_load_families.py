@@ -20,6 +20,7 @@ def _load(**changes):
         max_clade_split_ratio=None,
         fraction_missing=None,
         skip_family_filtering=False,
+        origination="uniform",
     )
     arguments.update(changes)
     return load_families(**arguments)

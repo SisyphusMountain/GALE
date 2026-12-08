@@ -28,7 +28,7 @@ def result(monkeypatch):
     monkeypatch.chdir(RELEASE)
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     return evaluate(data, parametrization="global", rates=(0.1, 0.1, 0.1), config=load_fit_config(None))
 
@@ -91,7 +91,7 @@ def test_recphyloxml_events_match_the_event_counts_of_the_same_sample(monkeypatc
     monkeypatch.chdir(RELEASE)
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     result = evaluate(data, parametrization="global", rates=(0.3, 0.3, 0.3), config=load_fit_config(None))
     namespace = "{http://www.recg.org}"

@@ -18,7 +18,7 @@ def data(monkeypatch):
     monkeypatch.chdir(RELEASE)
     return load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
 
 
@@ -84,7 +84,7 @@ def test_single_gene_family(tmp_path):
     gene.write_text("5_1;\n")
     data = load_families(
         families=[gene], species_tree=RELEASE / "species.nwk", min_covered_species=1, trim_ratio=0.0,
-        max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     result = evaluate(data, parametrization="global", rates=(0.1, 0.1, 0.1), config=load_fit_config(None))
     assert math.isfinite(result.log_likelihoods["single"])
@@ -112,7 +112,7 @@ def test_fit_over_several_batches_matches_one_batch_evaluation(tmp_path, monkeyp
     monkeypatch.chdir(tmp_path)
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     assert data.n_families == 12
     config = load_fit_config(None)

@@ -178,7 +178,7 @@ def _family_data(folder, species, families):
     (folder / "families.txt").write_text("\n".join(entries) + "\n")
     data = gpurec.load_families(families=folder / "families.txt", species_tree=species, min_covered_species=1,
                                 trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None,
-                                skip_family_filtering=True)
+                                skip_family_filtering=True, origination="uniform")
     return data, config
 
 
@@ -276,7 +276,7 @@ def test_gale_recovers_the_simulated_rates(tmp_path):
     config = gpurec.load_fit_config(config_path)
     data = gpurec.load_families(families=tmp_path / "data" / "families.txt", species_tree=species,
                                 min_covered_species=1, trim_ratio=0.0, max_clade_split_ratio=None,
-                                fraction_missing=None, skip_family_filtering=True)
+                                fraction_missing=None, skip_family_filtering=True, origination="uniform")
     assert data.n_families == 1000
     result = gpurec.fit(data, "global", (0.1, 0.1, 0.1), config)
     fitted = result.log2_rates[0].double().cpu()
@@ -423,7 +423,7 @@ def test_written_folder_reads_in_gale_and_command_line(tmp_path):
     data = gpurec.load_families(families=tmp_path / "a" / "families.txt",
                                 species_tree=tmp_path / "a" / "species_tree.newick", min_covered_species=1,
                                 trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None,
-                                skip_family_filtering=True)
+                                skip_family_filtering=True, origination="uniform")
     assert data.n_families == 300 and tuple(data.species.labels) == ("A", "B", "AB", "C", "ABC", "D", "E", "DE", "R")
     assert all((tmp_path / "a" / "reconciliations" / f"{name}.xml").exists() for name in data.names)
 

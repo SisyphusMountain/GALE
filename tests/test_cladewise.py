@@ -59,7 +59,7 @@ def _skip_without_cuda():
 def _setup(dtype: str):
     data = load_families(families=RELEASE / "families.txt", species_tree=RELEASE / "species.nwk",
                          min_covered_species=4, trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None,
-                         skip_family_filtering=False)
+                         skip_family_filtering=False, origination="uniform")
     config = load_fit_config(None)
     config.precision.model_dtype = dtype
     config.validate()

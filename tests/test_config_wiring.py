@@ -188,7 +188,7 @@ def _run_fit_genewise_capture(monkeypatch, **kwargs):
     monkeypatch.setattr(FamilyData, "build_model", _fake_build_model)
     data = FamilyData(
         species_tree_path=Path("sp.nwk"), species=None, species_raw={}, families=(),
-        names=("g",), covered_species=(), dropped=(), fraction_missing=None,
+        names=("g",), covered_species=(), dropped=(), fraction_missing=None, origination="uniform",
     )
     # Deliberately far below any configured floor, so a test that cares about the clamped value
     # can tell the configured min_rate apart from "happened to already be in bounds".

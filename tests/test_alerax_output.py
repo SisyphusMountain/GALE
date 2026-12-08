@@ -14,7 +14,7 @@ def _result(monkeypatch, parametrization):
     monkeypatch.chdir(RELEASE)
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     log2 = torch.log2(torch.tensor([[0.5, 0.25, 0.125]], dtype=torch.float64)).expand(3, 3).clone()
     return FitResult(data, parametrization, log2, {"fam1": -10.5, "fam2": -20.25, "fam3": -10.5}, None, None, 0.0, None)
@@ -50,7 +50,7 @@ def test_reconciliation_files(tmp_path, monkeypatch):
     monkeypatch.chdir(RELEASE)
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     species = data.species
     r = species.root
@@ -111,7 +111,7 @@ def test_unequal_sample_counts_are_rejected(tmp_path, monkeypatch):
     monkeypatch.chdir(RELEASE)
     data = load_families(
         families=Path("families.txt"), species_tree=Path("species.nwk"), min_covered_species=4,
-        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False,
+        trim_ratio=0.0, max_clade_split_ratio=None, fraction_missing=None, skip_family_filtering=False, origination="uniform",
     )
     species = data.species
     r = species.root

@@ -4,8 +4,8 @@ The model is the one GALE's likelihood computes (README, "Simulating gene famili
 
 - a family starts with one gene copy on a branch given by the origination rule (``ORIGINATIONS``):
   ``"uniform"``, every branch of the species tree equally likely (leaf branches, internal branches
-  and the root branch), the start GALE's likelihood assumes; ``"root"``, always the root branch
-  (AleRax's ``--origination ROOT``), which GALE's likelihood does not implement;
+  and the root branch); ``"root"``, always the root branch (AleRax's ``--origination ROOT``); GALE's
+  likelihood implements both (``gale --origination``);
 - a copy on branch e undergoes one event, with probabilities proportional to 1 (speciation),
   D_e (duplication), L_e (loss) and T_e (transfer), the rates of branch e (and of the family):
   a speciation sends one copy to each child branch, or on a leaf branch makes a sampled gene; a
@@ -31,15 +31,10 @@ import numpy as np
 
 from gpurec.core.backtracking.input import _load_native_module as _backtrack_module
 from gpurec.core.scheduling.batching import _load_native_module as _preprocess_module
+from gpurec.data import ORIGINATIONS
 from gpurec.io.species_tree import SpeciesTree, species_tree_from_preprocess
 from gpurec.reconciliation.files import recphyloxml_text, species_event_counts_text
 from gpurec.reconciliation.tree import ReconciledGeneTree, tree_from_sampler_nodes
-
-# Where a family starts. "uniform": on any branch of the species tree with the same probability,
-# the only start GALE's likelihood implements (``--origination UNIFORM``, gpurec/cli/arguments.py);
-# "root": always at the top of the root branch, as AleRax's ``--origination ROOT``, for comparisons
-# with AleRax: GALE cannot fit families simulated with it under the start they were made with.
-ORIGINATIONS = ("uniform", "root")
 
 # Events of a family's whole history, lost copies included (``SimulatedFamily.history``).
 HISTORY_COLUMNS = ("speciations", "duplications", "losses", "transfers", "genes")
